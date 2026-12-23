@@ -900,7 +900,7 @@ function Shuttle() {
 }
 
 // ---------------------------------------------------------------------------
-// 04 — Control Room : a video wall of live monitors over a manned console
+// 04 — Control Room : a video wall of live monitors over a console desk
 // ---------------------------------------------------------------------------
 
 // The left wing's two bar charts, all twelve bars in one instanced mesh: the
@@ -1176,7 +1176,7 @@ export function ControlRoom() {
           <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
         </mesh>
 
-        {/* two operator monitors on stands, canted toward the seat */}
+        {/* two operator monitors on stands, canted toward the middle */}
         {[-0.9, 0.9].map((x, i) => (
           <group key={x} position={[x, 0.44, -0.12]} rotation={[0.14, i ? -0.2 : 0.2, 0]}>
             <mesh position={[0, -0.32, 0]}>
@@ -1219,38 +1219,6 @@ export function ControlRoom() {
             <meshBasicMaterial color={PALETTE.amberBright} transparent opacity={0.7} toneMapped={false} />
           </mesh>
         </group>
-      </group>
-
-      {/* operator chair, seen from behind */}
-      <group position={[0.15, -1.9, 2.2]}>
-        <mesh position={[0, 0, 0]}>
-          <boxGeometry args={[0.66, 0.16, 0.6]} />
-          <meshStandardMaterial {...cast('dark', { roughness: 0.7 })} />
-        </mesh>
-        <mesh position={[0, 0.56, -0.28]} rotation={[-0.16, 0, 0]}>
-          <boxGeometry args={[0.62, 1.0, 0.12]} />
-          <meshStandardMaterial {...cast('dark', { roughness: 0.7 })} />
-        </mesh>
-        <mesh position={[0, -0.47, 0]}>
-          <cylinderGeometry args={[0.06, 0.06, 0.8, 10]} />
-          <meshStandardMaterial {...steel('dark', { roughness: 0.4 })} />
-        </mesh>
-        {/* five arms, each on a castor */}
-        {[0, 1, 2, 3, 4].map((i) => {
-          const a = (i / 5) * Math.PI * 2;
-          return (
-            <group key={a} rotation={[0, -a, 0]}>
-              <mesh position={[0.24, -0.855, 0]}>
-                <boxGeometry args={[0.46, 0.05, 0.07]} />
-                <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
-              </mesh>
-              <mesh position={[0.43, -0.915, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[0.035, 0.035, 0.05, 10]} />
-                <meshStandardMaterial {...cast('dark', { roughness: 0.7 })} />
-              </mesh>
-            </group>
-          );
-        })}
       </group>
 
       {/* cable run from the desk back to the wall */}

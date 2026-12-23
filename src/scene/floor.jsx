@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { MACHINES, PALETTE, SPINE, STATION_GAP, ZONE_COLORS } from '../data.js';
 import { LATE } from './batch.jsx';
+import { LEGS } from './DataFlow.jsx';
 import { SUNLIT } from './daylight.js';
 import { GATE } from './gateway.js';
 
@@ -52,7 +53,6 @@ const RING = { radius: 1.74, width: 0.08, strength: 0.3 };
 // ends, and how far it's turned. Heights past TALL don't count: the shadow of
 // a whole wall would reach the middle of the hall and only dim it all.
 const TALL = 1.3;
-const LAST_LEG = GATE.wall + 7; // past it the rail's supports stand on the dock
 
 const at = (i) => MACHINES[i].z;
 const both = (item) => [item, { ...item, x: -item.x }];
@@ -65,14 +65,12 @@ const ALONG = [
 ];
 
 function standing(columns) {
-  const legs = [];
-  for (let z = SPINE.startZ - 2; z >= LAST_LEG; z -= 4) legs.push({ x: 0, z, w: 0.1, d: 0.1, to: TALL });
   return [
     // the end wall, and the hall's columns
     { x: 0, z: GATE.wall - 0.5, w: 9.2, d: 0.5, to: 0.8 },
     ...columns.map((c) => ({ x: c.x, z: c.z, w: c.size / 2 + 0.03, d: c.size / 2 + 0.03, to: TALL })),
     // the rail's legs, and the stand at its tail end
-    ...legs,
+    ...LEGS.map((z) => ({ x: 0, z, w: 0.1, d: 0.1, to: TALL })),
     ...both({ x: 0.36, z: SPINE.startZ, w: 0.06, d: 0.1, to: TALL }),
     // the silo's pier
     { x: 0, z: at(0), r: 1.54, to: TALL },
@@ -82,14 +80,12 @@ function standing(columns) {
     { x: 0, z: at(1), w: 1.9, d: 1, from: 1.6, to: 2.6 },
     // the vault, on its pad
     { x: -1.75, z: at(2) - 0.5, w: 1.42, d: 1.02, to: TALL },
-    // the control room: the wall of screens on its two posts, the desk and
-    // its top, and the chair
+    // the control room: the wall of screens on its two posts, and the desk
+    // and its top
     ...both({ x: 3.55, z: at(3) + 0.12, w: 0.2, d: 0.42, to: TALL }),
     { x: 0, z: at(3) - 0.16, w: 3.4, d: 0.2, from: 1.35, to: 2.4 },
     { x: 0, z: at(3) + 1.48, w: 2.25, d: 0.28, to: 0.98 },
     { x: 0, z: at(3) + 1.65, w: 2.5, d: 0.57, from: 0.9, to: 1.1 },
-    { x: 0.15, z: at(3) + 2.4, w: 0.33, d: 0.3, from: 0.87, to: 1 },
-    { x: 0.15, z: at(3) + 2.4, r: 0.22, to: 0.3 },
     // the shipping dock: its platform and bollards, the forklift, the
     // container on its forks, and the empty pallets
     { x: 0, z: at(4) - 1.5, w: 1.8, d: 3.1, to: 0.5 },

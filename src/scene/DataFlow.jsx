@@ -293,13 +293,20 @@ const TAIL_FLOOR = -1.5 - TAIL_Y;
 const TAIL_PLATE_BOTTOM = -0.15;
 
 // The rail stands on a leg every 4 units, up to the shipping dock's platform.
-// From there on it runs over the dock's own belt, and then out through the
+// The one that would come up through the front of the control room's desk
+// stands half a unit further out, clear of it. Each has its shadow on the
+// floor (floor.jsx).
+const LAST_LEG = -62;
+const AT_DESK = 2 - STATION_GAP * 3;
+export const LEGS = [];
+for (let z = SPINE.startZ - 2; z >= LAST_LEG; z -= 4) LEGS.push(z === AT_DESK ? z + 0.5 : z);
+
+// Past the last leg it runs over the dock's own belt, and then out through the
 // gate over the back of the truck, where a leg under the middle would be in
 // the way. So its last two supports straddle: a post either side, and a beam
 // from each to the rail's side, at the rail's own height, which leaves the
 // containers on the belt room to pass under. Each is where it stands, the
 // height of what it stands on, and how far out its posts are.
-const LAST_LEG = -62;
 const STRADDLES = [
   { z: -66.22, foot: -1.05, x: 1.04 }, // on the platform, between the containers
   { z: -69.75, foot: -1.5, x: 1.12 }, // outside, against the wall
@@ -328,11 +335,6 @@ function EndDrum() {
 
 // The physical spine: a slim rail with a lit top.
 export function Spine() {
-  const legs = useMemo(() => {
-    const out = [];
-    for (let z = SPINE.startZ - 2; z >= LAST_LEG; z -= 4) out.push(z);
-    return out;
-  }, []);
   const length = SPINE.startZ - DELIVERY.rail;
   const midZ = (SPINE.startZ + DELIVERY.rail) / 2;
   const litTop = useLitTop();
@@ -358,7 +360,7 @@ export function Spine() {
       </mesh>
       <mesh geometry={litTop.geometry} material={litTop.material} />
       {/* the legs, each on a foot plate on the floor */}
-      {legs.map((z) => (
+      {LEGS.map((z) => (
         <group key={z}>
           <mesh position={[0, -0.7, z]}>
             <boxGeometry args={[0.12, 1.6, 0.12]} />
