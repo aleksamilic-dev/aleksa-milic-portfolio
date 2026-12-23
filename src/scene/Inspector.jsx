@@ -1,9 +1,10 @@
 import { Suspense, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Environment, Grid, Lightformer, OrbitControls } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
+import { Grid, OrbitControls } from '@react-three/drei';
 import { PALETTE } from '../data.js';
+import { StudioEnv } from './env.jsx';
 import { FlowClock } from './flow.jsx';
+import { Effects } from './glow.jsx';
 import {
   ControlRoom,
   IngestionDock,
@@ -23,7 +24,9 @@ const MACHINE_PARTS = [
 // Dev-only: a single machine on a lit turntable, no fog / scrim / HUD. Mounted
 // by App when the URL has ?inspect=<0-4>. Handy for working on one machine's
 // model in isolation; not part of the shipped site. `&spin=<rad/s>` overrides
-// the turntable speed (0 to hold still and orbit by hand).
+// the turntable speed (0 to hold still and orbit by hand). The reflections
+// and the glow are the scene's own (env.jsx, glow.jsx), so a machine looks
+// here as it does in the hall.
 
 const SPIN = (() => {
   const v = new URLSearchParams(window.location.search).get('spin');
@@ -54,12 +57,7 @@ export default function Inspector({ index = 0 }) {
       <directionalLight position={[7, 4, -6]} intensity={0.5} color={PALETTE.blue} />
       <pointLight position={[2, 4, 4]} intensity={3} distance={16} color={PALETTE.amberBright} />
 
-      <Environment resolution={128} frames={1}>
-        <color attach="background" args={['#0a0f16']} />
-        <Lightformer intensity={2.2} color="#dcecfa" position={[0, 8, 1]} rotation={[Math.PI / 2, 0, 0]} scale={[14, 14, 1]} />
-        <Lightformer intensity={1.6} color={PALETTE.amberBright} position={[-6, 2, 6]} scale={[3, 8, 1]} />
-        <Lightformer intensity={1.2} color={PALETTE.blueBright} position={[6, 3, -8]} scale={[5, 10, 1]} />
-      </Environment>
+      <StudioEnv />
 
       <Grid
         position={[0, -1.5, 0]}
@@ -82,10 +80,8 @@ export default function Inspector({ index = 0 }) {
 
       <OrbitControls target={[0, 1.5, 0]} enablePan minDistance={3} maxDistance={22} />
 
-      <EffectComposer disableNormalPass multisampling={4} stencilBuffer={false}>
-        <Bloom mipmapBlur intensity={0.4} luminanceThreshold={0.4} luminanceSmoothing={0.3} radius={0.6} height={300} />
-        <Vignette offset={0.35} darkness={0.5} eskil={false} />
-      </EffectComposer>
+      {/* without the page's scrims: there's no page over it here */}
+      <Effects scrims={false} />
     </Canvas>
   );
 }

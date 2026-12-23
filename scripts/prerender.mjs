@@ -10,7 +10,7 @@
 // build is left in place and the build still succeeds.
 
 import { preview } from 'vite';
-import { readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const PORT = 4179;
@@ -37,12 +37,23 @@ async function firstScreenFontPreloads() {
     .join('\n    ');
 }
 
-// The 3D's code: three.js, r3f and drei, the glow passes, and the scene's
-// own chunks, about 290 kB compressed. The page asks for it once its own
-// script has run and React has mounted, which on a slow connection left that
-// download to start a second or so after the page itself. This starts it as
-// the page arrives, at low priority so the stylesheet, the fonts and the
-// page's script go first.
+// The stylesheet, put into the page itself. As a file of its own the browser
+// only heard of it from the page, and nothing could show until it had gone
+// back for it: a second trip to the server, which on a slow phone connection
+// took longer than everything before it. In here it's 7 kB more of the page,
+// compressed, and the text paints as soon as the page is in.
+async function withStyles(html) {
+  const link = html.match(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+\.css)"[^>]*>/);
+  if (!link) return html;
+  const css = await readFile(resolve(`docs${link[1]}`), 'utf8');
+  return html.replace(link[0], () => `<style>${css.trim()}</style>`);
+}
+
+// The 3D's code: three.js, r3f and drei, and the scene's own chunks, about
+// 200 kB compressed. The page asks for it once its own script has run and
+// React has mounted, which on a slow connection left that download to start a
+// second or so after the page itself. This starts it as the page arrives, at
+// low priority so the fonts and the page's script go first.
 //
 // There are two copies of it. Where the page can hand its canvas to a worker
 // (WorkerScene.jsx), the scene's worker loads its own (the w- files, a build
@@ -53,8 +64,8 @@ async function firstScreenFontPreloads() {
 // don't download it for nothing: the same checks as useDeviceTier
 // (hooks.js), the motion toggle (store.js) and the ?tier, ?inspect and
 // ?worker test switches (App.jsx, WorkerScene.jsx).
-const WORKER_CHUNKS = [/^w-scene-.+\.js$/, /^w-workerRoot-.+\.js$/, /^w-three-.+\.js$/, /^w-r3f-.+\.js$/, /^w-postfx-.+\.js$/];
-const MAIN_CHUNKS = [/^three-.+\.js$/, /^r3f-.+\.js$/, /^postfx-.+\.js$/, /^Scene-.+\.js$/, /^stations-.+\.js$/];
+const WORKER_CHUNKS = [/^w-scene-.+\.js$/, /^w-workerRoot-.+\.js$/, /^w-three-.+\.js$/, /^w-r3f-.+\.js$/];
+const MAIN_CHUNKS = [/^three-.+\.js$/, /^r3f-.+\.js$/, /^Scene-.+\.js$/, /^stations-.+\.js$/];
 
 async function scenePreload() {
   const files = await readdir(resolve('docs/assets')).catch(() => []);
@@ -64,7 +75,10 @@ async function scenePreload() {
   };
   const inWorker = pick(WORKER_CHUNKS);
   const onMain = pick(MAIN_CHUNKS);
-  if (!inWorker || !onMain) return '';
+  if (!inWorker || !onMain) {
+    console.warn('[prerender] a chunk of the 3D is missing (WORKER_CHUNKS, MAIN_CHUNKS), so the page will not preload it.');
+    return '';
+  }
   return `<script>
       (function () {
         var q = null;
@@ -157,8 +171,8 @@ try {
       // a hand-off link instead of the frame. React sets its own src, so the
       // static copies don't need one.
       document.querySelectorAll('iframe').forEach((f) => f.removeAttribute('src'));
-      // Styles three/drei/postprocessing inject at runtime (prod Vite emits a
-      // <link>, so anything here is library-injected and now dead).
+      // Styles a library injects at runtime (prod Vite emits a <link>, which
+      // withStyles puts in the page after this, so anything here is dead).
       document.querySelectorAll('head > style').forEach((s) => s.remove());
       // Speculative module preloads Chrome adds for the chunks that loaded
       // during prerender — keep the shell's loading behaviour, not this one's.
@@ -169,14 +183,15 @@ try {
       return '<!doctype html>\n' + document.documentElement.outerHTML + '\n';
     });
 
-    // Ahead of the stylesheet, so they're all fetched side by side.
+    // Ahead of the styles, so the browser starts on them first.
     const preload = [await firstScreenFontPreloads(), await scenePreload()].filter(Boolean).join('\n    ');
     const withPreload = preload
       ? html.replace('<link rel="stylesheet"', `${preload}\n    <link rel="stylesheet"`)
       : html;
+    const finished = await withStyles(withPreload);
 
-    await writeFile(resolve(out), withPreload, 'utf8');
-    console.log(`[prerender] ${path} -> ${out}  (${(withPreload.length / 1024).toFixed(1)} kB)`);
+    await writeFile(resolve(out), finished, 'utf8');
+    console.log(`[prerender] ${path} -> ${out}  (${(finished.length / 1024).toFixed(1)} kB)`);
     await page.close();
   }
 } catch (err) {

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFactory } from '../store.js';
 import { useMediaQuery } from '../hooks.js';
 import { beatAt, measureKnots } from '../beats.js';
+import { layOutRest, returnToPlace } from '../handover.js';
 import {
   ABOUT,
   CERTIFICATIONS,
@@ -316,7 +317,7 @@ function useNear(ref) {
 // pointer events — without it a scroll down the page is swallowed by the
 // embedded graph's own zoom. Any later page scroll re-arms the shield.
 function ProjectEmbed({ embed, onLink, onActivate }) {
-  const [height, setHeight] = useState(embed.minHeight || 780);
+  const [ownHeight, setOwnHeight] = useState(0);
   const [live, setLive] = useState(false);
   const source = embed.source;
   const frame = useRef();
@@ -328,6 +329,7 @@ function ProjectEmbed({ embed, onLink, onActivate }) {
   // it's already a breakpoint here. Narrower than that, hand off to the docs.
   const wide = useMediaQuery('(min-width: 1100px)');
   const showFrame = !embed.external || wide;
+  const height = embed.height || ownHeight || (wide ? embed.room.wide : embed.room.narrow);
 
   useEffect(() => {
     if (!source) return; // cross-origin frame — nothing will talk back
@@ -336,7 +338,7 @@ function ProjectEmbed({ embed, onLink, onActivate }) {
       if (e.origin !== window.location.origin) return;
       if (!e.data || e.data.source !== source) return;
       const px = Number(e.data.height);
-      if (Number.isFinite(px)) setHeight(Math.min(Math.max(px, 360), 2400));
+      if (Number.isFinite(px)) setOwnHeight(Math.min(Math.max(px, 360), 2400));
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
@@ -381,12 +383,12 @@ function ProjectEmbed({ embed, onLink, onActivate }) {
               scrolling={embed.inset ? 'no' : undefined}
               style={{
                 pointerEvents: embed.external && !live ? 'none' : undefined,
-                ...(embed.inset ? null : { height: embed.height || height }),
+                ...(embed.inset ? null : { height }),
               }}
             />
           ) : embed.inset ? null : (
             // holds the frame's height until the page goes in (useNear)
-            <div className="project__embed-hold" style={{ height: embed.height || height }} />
+            <div className="project__embed-hold" style={{ height }} />
           )}
           {embed.external && !live ? (
             <button
@@ -724,6 +726,9 @@ export default function HUD() {
     const root = viewport.current;
     if (!root) return;
 
+    // where the visitor had already got to on the prerendered page
+    returnToPlace(root);
+
     // The page scrolls inside this element, not the document (body is
     // overflow:hidden), so while focus sits on <body> the browser has nothing
     // to scroll — Space/PageDown/arrows do nothing until the visitor tabs into
@@ -732,21 +737,44 @@ export default function HUD() {
       root.focus({ preventScroll: true });
     }
 
-    knots.current = measureKnots(root);
-    sample();
+    const sections = [...root.querySelectorAll('.section')];
+
+    // Where the machines sit in the scroll, once the whole page is laid out.
+    // Measured again on any resize, and when a section changes size: when an
+    // embed settles on its height or a font loads, their places move with the
+    // page.
+    const resizeObserver = new ResizeObserver(() => {
+      knots.current = measureKnots(root);
+      onScroll();
+    });
+    const stopLayingOut = layOutRest(root, () => {
+      knots.current = measureKnots(root);
+      sample();
+      resizeObserver.observe(root);
+      sections.forEach((s) => resizeObserver.observe(s));
+    });
 
     // [data-reveal] fades an element in once its top comes up past 92% of the
     // screen. What's past that already at mount goes at once. When this tree
-    // replaces the prerendered page (main.jsx), that was showing already, so
-    // it goes with transitions off. Reading layout settles those styles
-    // before the class comes off again.
-    const trigger = root.clientHeight * 0.92;
+    // replaces the prerendered page (main.jsx), all that's on the screen was
+    // showing already, so all of it goes, with transitions off. Reading layout
+    // settles those styles before the class comes off again.
+    //
+    // A section that's below the screen isn't looked into: it may not be laid
+    // out yet (layOutRest), and asking where something in it is would do that
+    // here and now.
     const swapping = document.documentElement.hasAttribute('data-swap');
+    const trigger = root.clientHeight * (swapping ? 1 : 0.92);
+    const below = (el) => el.getBoundingClientRect().top >= trigger;
     if (swapping) root.classList.add('is-swapping');
-    const pending = [...root.querySelectorAll('[data-reveal]')].filter((node) => {
-      if (node.getBoundingClientRect().top >= trigger) return true;
-      node.classList.add('in-view');
-      return false;
+    const pending = sections.flatMap((section) => {
+      const nodes = [...section.querySelectorAll('[data-reveal]')];
+      if (below(section)) return nodes;
+      return nodes.filter((node) => {
+        if (below(node)) return true;
+        node.classList.add('in-view');
+        return false;
+      });
     });
     if (swapping) {
       void root.offsetHeight;
@@ -755,7 +783,10 @@ export default function HUD() {
 
     if (!('IntersectionObserver' in window)) {
       pending.forEach((r) => r.classList.add('in-view'));
-      return;
+      return () => {
+        stopLayingOut();
+        resizeObserver.disconnect();
+      };
     }
 
     // The rest are watched rather than measured. The band they're watched in
@@ -776,17 +807,6 @@ export default function HUD() {
     );
     pending.forEach((node) => revealer.observe(node));
 
-    // Measured again on any resize, and when a section changes size: when an
-    // embed settles on its height or a font loads, the machines' places in
-    // the scroll move with the page.
-    const sections = [...root.querySelectorAll('.section')];
-    const resizeObserver = new ResizeObserver(() => {
-      knots.current = measureKnots(root);
-      onScroll();
-    });
-    resizeObserver.observe(root);
-    sections.forEach((s) => resizeObserver.observe(s));
-
     // Track the section in view for the nav + rail. The middle-band rootMargin
     // means a fast scroll can at worst leave this briefly stale, never stuck.
     const sectionObserver = new IntersectionObserver(
@@ -802,6 +822,7 @@ export default function HUD() {
     sections.forEach((s) => sectionObserver.observe(s));
 
     return () => {
+      stopLayingOut();
       revealer.disconnect();
       resizeObserver.disconnect();
       sectionObserver.disconnect();

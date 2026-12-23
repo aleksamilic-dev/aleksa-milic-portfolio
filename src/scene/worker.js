@@ -7,8 +7,8 @@
 // This part is small, and runs first. It takes the canvas's WebGL2 context,
 // the one three then draws with (workerRoot.jsx), and checks the worker has
 // what the scene needs: a frame clock of its own, and fonts. Without them
-// (Safari before 17 can't draw WebGL from a worker) it says so before
-// anything big has downloaded, and the page draws the scene itself instead.
+// (Safari before 17 can't draw WebGL from a worker) it says so before any of
+// the scene has been built, and the page draws the scene itself instead.
 
 // The hall's signs are lettered in DM Mono 500, as the page's labels are
 // (useSignAtlas in hall.jsx). A worker doesn't share the page's fonts, so it
@@ -50,6 +50,11 @@ const fail = (why) => {
 self.addEventListener('error', (e) => fail(e.message));
 self.addEventListener('unhandledrejection', (e) => fail(e.reason));
 
+// The scene's code. The worker asks for it as it starts, not when the canvas
+// comes: main.jsx starts it before the page has a canvas to give.
+const code = import('./workerRoot.jsx');
+code.catch(() => {}); // it's reported where it's waited for, below
+
 // Messages that arrive while the scene is still loading wait for it.
 const early = [];
 let deliver = null;
@@ -68,7 +73,7 @@ self.onmessage = async ({ data }) => {
   face.load().catch(() => {});
 
   try {
-    const { start } = await import('./workerRoot.jsx');
+    const { start } = await code;
     deliver = start({ canvas: data.canvas, context, init: data, post: (message) => self.postMessage(message) });
     early.splice(0).forEach(deliver);
   } catch (error) {

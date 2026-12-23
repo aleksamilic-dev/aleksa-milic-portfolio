@@ -6,8 +6,8 @@ import Fallback from './ui/Fallback.jsx';
 import StructuredData from './ui/StructuredData.jsx';
 import WorkerScene, { canDrawInWorker } from './scene/WorkerScene.jsx';
 
-// three + drei + postprocessing are heavy; keep them out of the initial
-// bundle so the HUD paints immediately. The 3D is ambient backdrop only —
+// three and drei are heavy, so they're kept out of the initial bundle and the
+// HUD paints immediately. The 3D is ambient backdrop only —
 // the page is fully readable before (and without) it. Where the browser lets
 // a worker draw it (WorkerScene), the worker loads them; this copy is for the
 // browsers that can't.
@@ -70,9 +70,11 @@ export default function App() {
   const still = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   if (INSPECT !== null) {
+    // marked as shown, and without the page's scrims, from the start: here
+    // there's no scene to do either (scene/page.js)
     return (
       <div className="app" data-tier="full">
-        <div className="canvas-wrap">
+        <div className="canvas-wrap" data-shown="" data-scrim="">
           <Suspense fallback={null}>
             <Inspector index={Number(INSPECT) || 0} />
           </Suspense>

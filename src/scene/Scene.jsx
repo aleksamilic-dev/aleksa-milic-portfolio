@@ -2,8 +2,6 @@ import { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useR
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PerformanceMonitor, Sparkles } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette, wrapEffect } from '@react-three/postprocessing';
-import { BlendFunction, Effect } from 'postprocessing';
 import { easing } from 'maath';
 import {
   CAMERA_KEYFRAMES,
@@ -23,12 +21,14 @@ import { DRIFT } from '../beats.js';
 import { useFactory } from '../store.js';
 import { usePointer } from '../hooks.js';
 import { StudioEnv } from './env.jsx';
+import { Effects } from './glow.jsx';
 import { Beam } from './primitives.jsx';
-import { Hall } from './hall.jsx';
+import { Hall, useColumns } from './hall.jsx';
 import { Spine, SpineFlow } from './DataFlow.jsx';
+import { Floor } from './floor.jsx';
+import { Yard } from './yard.jsx';
 import { FlowClock, flow } from './flow.jsx';
 import { LATE, StaticBatch } from './batch.jsx';
-import { SUNLIT } from './daylight.js';
 import { createPacer } from './pacing.js';
 import { page } from './page.js';
 import { Stations } from './stations.jsx';
@@ -299,8 +299,10 @@ const STATION_LIGHTS = [
   { off: [-1.1, 1.25, 0.4], color: new THREE.Color(PALETTE.amberBright), intensity: 3.4, distance: 7 },
   { off: [-0.55, 2.25, 2.4], color: new THREE.Color('#cfe0ee'), intensity: 4, distance: 9 },
   { off: [0, 1.55, 2.1], color: new THREE.Color(PALETTE.blue), intensity: 3, distance: 8 },
-  // the dock: daylight through the gate, which floods in as it rolls up
-  { off: [0, 0.35, -2.8], color: new THREE.Color('#ffe7c4'), intensity: 4.4, distance: 10, gate: true },
+  // the dock: daylight through the gate, which floods in as it rolls up. It
+  // hangs in the doorway, well clear of the rail: a hand's breadth over it, as
+  // it used to be, it burned a white spot into the belt.
+  { off: [0, 0.85, -2.7], color: new THREE.Color('#ffe7c4'), intensity: 5, distance: 10, gate: true },
 ];
 
 // How much brighter and further the dock's daylight reaches with the gate
@@ -404,112 +406,17 @@ function Zones({ skyIntensity }) {
   return <hemisphereLight ref={hemi} intensity={skyIntensity} color="#3a5064" groundColor="#06090d" />;
 }
 
-// --- the floor ------------------------------------------------------------
-// The slab, its apron out in front of the entrance where the camera starts,
-// and the grid painted on it, as one surface. The grid used to be a second,
-// see-through floor laid over the slab (drei's <Grid>), so half the screen
-// was shaded twice, once for the slab and again for the grid blended over
-// it. Now the slab's own shader draws the lines, to the same pattern and
-// with the same fade away from the camera.
-//
-// The lines mix into the slab the way the grid's blending did. Where two
-// lines cross their weight goes over 1, which brightens the crossing: the
-// glow passes' half-float buffer, which the grid was blended into, doesn't
-// clamp it. It's drawn LATE (batch.jsx), after the machines.
-const SLAB = { color: '#090d12', metalness: 0.35, roughness: 0.75 };
-const GRID = {
-  cell: 1,
-  cellThickness: 0.5,
-  cellColor: '#1b2732',
-  section: 5,
-  sectionThickness: 1,
-  sectionColor: PALETTE.blueDeep,
-  fade: 30, // along the floor from under the camera to where the lines are gone
-  fadeStrength: 2,
-};
-const FLOOR_BACK = FACILITY_MID - FACILITY_LENGTH / 2;
-const FLOOR_FRONT = FACILITY_FRONT + APRON;
-
-function useFloorMaterial() {
-  return useMemo(() => {
-    const m = new THREE.MeshStandardMaterial(SLAB);
-    const uniforms = {
-      // the lines run through the middle of the hall, as the grid's did
-      gridOrigin: { value: new THREE.Vector2(0, FACILITY_MID) },
-      cellColor: { value: new THREE.Color(GRID.cellColor) },
-      sectionColor: { value: new THREE.Color(GRID.sectionColor) },
-    };
-    const f = (x) => x.toFixed(3);
-    m.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vFloor;')
-        .replace(
-          '#include <worldpos_vertex>',
-          '#include <worldpos_vertex>\nvFloor = (modelMatrix * vec4(transformed, 1.0)).xz;',
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-varying vec2 vFloor;
-uniform vec2 gridOrigin;
-uniform vec3 cellColor;
-uniform vec3 sectionColor;
-// 1 on a line of a grid this size, falling to 0 within a pixel of it
-float gridLine(vec2 at, float size, float thickness) {
-  vec2 r = at / size;
-  vec2 g = abs(fract(r - 0.5) - 0.5) / fwidth(r);
-  return 1.0 - min(min(g.x, g.y) + 1.0 - thickness, 1.0);
-}`,
-        )
-        .replace(
-          '#include <fog_fragment>',
-          `#include <fog_fragment>
-{
-  vec2 at = vFloor - gridOrigin;
-  float cell = gridLine(at, ${f(GRID.cell)}, ${f(GRID.cellThickness)});
-  float section = gridLine(at, ${f(GRID.section)}, ${f(GRID.sectionThickness)});
-  float near = 1.0 - min(distance(vFloor, cameraPosition.xz) / ${f(GRID.fade)}, 1.0);
-  float a = (cell + section) * pow(near, ${f(GRID.fadeStrength)});
-  a = mix(0.75 * a, a, section);
-  vec3 line = mix(cellColor, sectionColor, min(1.0, ${f(GRID.sectionThickness)} * section));
-  gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - a) + line * a;
-}`,
-        );
-      // and the daylight from the shipping gate falls on it (daylight.js)
-      SUNLIT.patch(shader);
-    };
-    m.customProgramCacheKey = () => 'floor-grid+sunlit';
-    return m;
-  }, []);
-}
-
-function Floor() {
-  const material = useFloorMaterial();
-  const length = FLOOR_FRONT - FLOOR_BACK;
-  return (
-    <mesh
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[0, -1.5, FLOOR_FRONT - length / 2]}
-      material={material}
-      renderOrder={LATE}
-    >
-      <planeGeometry args={[46, length]} />
-    </mesh>
-  );
-}
-
 function Facility() {
   const trusses = useMemo(() => {
     const out = [];
     for (let z = SPINE.startZ; z > SPINE.endZ; z -= 6) out.push(z);
     return out;
   }, []);
+  const columns = useColumns(trusses);
 
   return (
     <group>
-      <Floor />
+      <Floor front={FACILITY_FRONT + APRON} middle={FACILITY_MID} columns={columns} />
 
       {/* ceiling */}
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 6.4, FACILITY_MID]} renderOrder={LATE}>
@@ -531,71 +438,10 @@ function Facility() {
         </mesh>
       ))}
 
-      <Hall trusses={trusses} />
+      <Hall trusses={trusses} columns={columns} />
       <Spine />
+      <Yard />
     </group>
-  );
-}
-
-// The glow blurs a copy of the bright parts by halving it again and again
-// and adding the halves back up. postprocessing halves it 8 times by
-// default, 16 passes a frame. The last three halvings, a canvas a 64th to a
-// 256th of the screen across, added nothing that showed in side-by-side
-// screenshots at desktop or phone size, and each pass costs the main thread
-// as much as a big one. Five halvings, 10 passes.
-const GLOW_LEVELS = 5;
-
-// --- the scrims -------------------------------------------------------------
-// The wash over the scene, and the darker bands under the topbar and along
-// the bottom of the screen (.canvas-wrap::after in styles.css), painted in
-// the glow passes' last step. As page layers on top of the canvas they were
-// two more full-screen layers for the browser to blend into every frame, at
-// the screen's full resolution, because the canvas under them changes every
-// frame. Here they're a few sums per pixel in a pass that runs anyway, at the
-// canvas's own resolution. Same colour, same gradients (keep them matched
-// with styles.css), blended as the page blends: on the encoded colour, after
-// everything else the scene draws. ScrimMark tells the page when its own can
-// step aside.
-const SCRIM_GLSL = `
-const vec3 scrimColor = vec3(${[8, 11, 16].map((v) => (v / 255).toFixed(6)).join(', ')});
-void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-  float y = 1.0 - uv.y; // down from the top, as the page measures
-  vec3 c = sRGBTransferOETF(vec4(clamp(inputColor.rgb, 0.0, 1.0), 1.0)).rgb;
-  // the wash: 0.32 at the top to 0.46 at the bottom
-  c = mix(c, scrimColor, 0.32 + 0.14 * y);
-  // the bottom band, 0.6 fading out over the last fifth of the screen
-  c = mix(c, scrimColor, 0.6 * max(0.0, 1.0 - (1.0 - y) / 0.2));
-  // the band under the topbar, 0.55 fading out over the top 16%
-  c = mix(c, scrimColor, 0.55 * max(0.0, 1.0 - y / 0.16));
-  outputColor = vec4(sRGBTransferEOTF(vec4(c, 1.0)).rgb, inputColor.a);
-}`;
-
-class ScrimEffect extends Effect {
-  constructor() {
-    super('ScrimEffect', SCRIM_GLSL, { blendFunction: BlendFunction.SRC });
-  }
-}
-
-const Scrim = wrapEffect(ScrimEffect, { blendFunction: BlendFunction.SRC });
-
-function Effects({ full }) {
-  // multisampling handles edge AA and, importantly, sidesteps the
-  // depth-blit warning postprocessing throws at multisampling={0}. 2x is
-  // plenty for a soft, dim backdrop — 4x was pure cost here.
-  return (
-    <EffectComposer disableNormalPass multisampling={2} stencilBuffer={false}>
-      <Bloom
-        mipmapBlur
-        levels={GLOW_LEVELS}
-        intensity={full ? 0.42 : 0.3}
-        luminanceThreshold={0.42}
-        luminanceSmoothing={0.3}
-        radius={0.62}
-        height={full ? 240 : 200}
-      />
-      <Vignette offset={0.3} darkness={0.55} eskil={false} />
-      <Scrim />
-    </EffectComposer>
   );
 }
 
@@ -868,14 +714,12 @@ function ContextRestore({ onRestore }) {
 // (It used to go on the first slow patch.)
 //
 // Without the glow the scene draws straight to the screen, which takes the
-// other variant of every shader, and those can't be compiled ahead: while
-// the glow passes are mounted they switch the renderer's tone mapping off
-// (@react-three/postprocessing), and it only comes back when they go. So
-// drawing is held (`held`, the same gate as Warmup), the glow goes, and the
-// screen variants compile in the background with the tone mapping back.
-// Then drawing resumes. The canvas keeps its last frame meanwhile. Compiled
-// at the first draw instead, they froze the page for over a second on a
-// mid-range phone, which is just the device that gets here.
+// other variant of every shader. Nearly nobody gets here, so they aren't
+// compiled ahead. Instead drawing is held (`held`, the same gate as Warmup),
+// the glow goes, and the screen variants compile in the background. Then
+// drawing resumes. The canvas keeps its last frame meanwhile. Compiled at the
+// first draw instead, they froze the page for over a second on a mid-range
+// phone, which is just the device that gets here.
 //
 // DPR_FLOOR is how far the resolution may go down before the glow goes.
 const DPR_FLOOR = 0.7;
@@ -898,8 +742,7 @@ function Quality({ fx, setFx, setDpr, held, setHeld }) {
   const camera = useThree((s) => s.camera);
   const dprNow = useRef(1);
 
-  // the glow has gone (its passes' cleanup has put the tone mapping back by
-  // now: passive cleanups all run before any new effect): compile, resume
+  // the glow has gone: compile, resume
   useEffect(() => {
     if (fx || !held) return undefined;
     let live = true;
@@ -1048,7 +891,7 @@ export function SceneContents({ tier, portrait = false, still = false, pointer, 
       <StationLights />
 
       {/* baked again each time the context comes back */}
-      <StudioEnv key={restored} />
+      <StudioEnv key={`env ${restored}`} />
       <ContextRestore onRestore={onRestore} />
 
       <CameraRig
@@ -1059,14 +902,15 @@ export function SceneContents({ tier, portrait = false, still = false, pointer, 
         still={still}
         lead={portrait ? CAMERA_LEAD_IN_PORTRAIT : CAMERA_LEAD_IN}
       />
-      {fx && <Effects full={tier === 'full'} />}
+      {/* made again too, so its shaders compile before the first frame back */}
+      {fx && <Effects key={`glow ${restored}`} strength={tier === 'full' ? 0.42 : 0.3} />}
       <ScrimMark on={fx} />
       <DrawOrder />
       <FadeIn />
 
       {world}
       {/* after the world, like the first, so it compiles all of it */}
-      {restored > 0 && <Warmup key={restored} onReady={markReady} offscreen={fx} />}
+      {restored > 0 && <Warmup key={`warmup ${restored}`} onReady={markReady} offscreen={fx} />}
     </>
   );
 }

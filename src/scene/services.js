@@ -5,10 +5,9 @@
 
 // The intake duct. It comes in through the wall over the entrance, under a
 // weather hood on the outside, runs down the middle of the roof clear of the
-// trusses, and drops into the collar on top of the silo's rotary head. The
-// duct stops inside the collar rather than at its rim: the machine in focus
-// floats a little (Float in stations.jsx), and the collar's spare room hides
-// that. Both camera paths keep at least 2.5 units from all of it.
+// trusses, and drops into the collar on top of the silo's rotary head,
+// stopping inside it. Both camera paths keep at least 2.5 units from all of
+// it.
 export const DUCT = {
   radius: 0.2,
   y: 6.0, // the horizontal run, between the trusses (5.17) and the roof (6.4)

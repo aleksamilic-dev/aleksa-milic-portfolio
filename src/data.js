@@ -124,7 +124,10 @@ export const PROJECTS = [
       title: 'Live dashboard',
       repo: 'https://github.com/aleksamilic-dev/nis-urban-development-radar',
       repoLabel: 'Pipeline and methodology on GitHub',
-      minHeight: 800,
+      // How tall it turns out to be, near enough, on a wide page and on a
+      // narrow one, where it stacks. It's the room held for it until it loads
+      // and says exactly, so what's below it stays where it is.
+      room: { wide: 707, narrow: 1050 },
     },
   },
   {

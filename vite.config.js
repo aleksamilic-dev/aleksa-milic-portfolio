@@ -11,8 +11,6 @@ const packageOf = (id) => id.match(/[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?[^\
 function sceneChunk(pkg) {
   if (pkg === 'three') return 'three';
   if (pkg === '@react-three/fiber' || pkg === '@react-three/drei') return 'r3f';
-  // postprocessing is only needed for the glow passes
-  if (pkg === 'postprocessing' || pkg === '@react-three/postprocessing') return 'postfx';
   return undefined;
 }
 

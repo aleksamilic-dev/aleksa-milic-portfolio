@@ -15,9 +15,9 @@ export function useMediaQuery(query) {
   return matches;
 }
 
-// Coarse capability tiers. `full` gets postprocessing + dense particles,
-// `lite` runs the 3D scene stripped down, `flat` is the static 2D backdrop —
-// only when WebGL genuinely can't run. Phones get `lite` + `portrait` (the
+// Coarse capability tiers. `full` gets everything, `lite` the same scene with
+// fewer packets on the belt, a softer glow and no dust in the air, and `flat`
+// is the static 2D backdrop — only when WebGL genuinely can't run. Phones get `lite` + `portrait` (the
 // portrait camera path). This is a hardware read only, deliberately blind
 // to prefers-reduced-motion — that preference is handled separately by the
 // `calm` flag in store.js (topbar toggle; defaults to full motion regardless
@@ -47,6 +47,9 @@ function detectCapability() {
   // modest laptops get the stripped scene, the rest full.
   return cores <= 4 || mem <= 4 ? 'lite' : 'full';
 }
+
+// Whether the 3D will be drawn at all, before React has asked. For main.jsx.
+export const drawsScene = () => (TIER_OVERRIDE ?? detectCapability()) !== 'flat';
 
 export function useDeviceTier() {
   const small = useMediaQuery('(max-width: 720px)');

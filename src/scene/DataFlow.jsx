@@ -3,6 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { PALETTE, SPINE, STATION_GAP } from '../data.js';
 import { flow } from './flow.jsx';
+import { DELIVERY } from './gateway.js';
 
 // The packets' colours are pushed past full brightness, so the bloom picks
 // them up and they glow on the belt: behind the scrim, plain-coloured
@@ -28,7 +29,11 @@ const REFINE = [STATION_GAP - 0.85, STATION_GAP + 0.85];
 // Past the control room, where the data-quality checks run: the batch has
 // passed them.
 const CHECK = [STATION_GAP * 3 + 1, STATION_GAP * 3 + 3.5];
-
+// Off the end of the rail, outside the gate, a packet falls into the
+// container on the truck (yard.jsx), clear of its rim by the time it's over
+// the opening.
+const FALL_FROM = SPINE.startZ - DELIVERY.rail;
+const FALL = (SPINE.y + 0.22 - DELIVERY.mouth + 0.15) / (LENGTH - FALL_FROM) ** 2;
 
 // Data on the belt, read left to right as "raw in, value out".
 //
@@ -37,8 +42,9 @@ const CHECK = [STATION_GAP * 3 + 1, STATION_GAP * 3 + 3.5];
 // starts raw: an amber shard, tumbling, a little off-centre. It goes into the
 // processing drum and comes out refined: a flat blue block, square to the
 // belt and on its centreline. Past the control room it takes a green cast,
-// checked. Both shapes are instanced and every packet has one of each; the
-// drum is where one scales out and the other in.
+// checked. Then it rides out through the shipping gate and drops into the
+// container on the truck. Both shapes are instanced and every packet has one
+// of each; the drum is where one scales out and the other in.
 //
 // Where each packet is, how it's turned and how big it is are worked out in
 // the vertex shader (packetShader) from its fixed traits and the belt's
@@ -78,11 +84,12 @@ varying vec3 vPacket;`,
         '#include <begin_vertex>',
         `float d = mod(aOffset + uBelt, ${f(LENGTH)});
 float z = ${f(SPINE.startZ)} - d;
-// grow in at the head of the belt, shrink out at its far end
-float life = smoothstep(0.0, 2.5, d) * (1.0 - smoothstep(${f(LENGTH - 3)}, ${f(LENGTH)}, d));
+// grow in at the head of the belt, and go once inside the container
+float life = smoothstep(0.0, 2.5, d) * (1.0 - smoothstep(${f(LENGTH - 0.05)}, ${f(LENGTH)}, d));
+float fallen = max(0.0, d - ${f(FALL_FROM)});
 float k = smoothstep(${f(REFINE[0])}, ${f(REFINE[1])}, -z);
 float loose = 1.0 - k;
-vec3 at = vec3(aTraits.x * loose, ${f(SPINE.y + 0.22)} + loose * (aTraits.y + sin(uTime * 1.7 + aTraits.w) * 0.02), z);
+vec3 at = vec3(aTraits.x * loose, ${f(SPINE.y + 0.22)} + loose * (aTraits.y + sin(uTime * 1.7 + aTraits.w) * 0.02) - ${f(FALL)} * fallen * fallen, z);
 ${
   refined
     ? `vec3 transformed = position * (${f(REFINED_SIZE)} * life * k + 1e-5) + at;
@@ -190,7 +197,7 @@ const DASH_FLOOR = 0.2;
 const STAGES = [
   { to: STATION_GAP, color: PALETTE.amberDeep, glow: PALETTE.amber, intensity: 0.6 },
   { to: (CHECK[0] + CHECK[1]) / 2, color: PALETTE.blueDeep, glow: PALETTE.blue, intensity: 0.85 },
-  { to: -SPINE.endZ, color: '#1d5a3f', glow: PALETTE.green, intensity: 0.6 },
+  { to: -DELIVERY.rail, color: '#1d5a3f', glow: PALETTE.green, intensity: 0.6 },
 ].map((s, i, all) => {
   const from = i === 0 ? -SPINE.startZ : all[i - 1].to;
   return { ...s, near: -from, length: s.to - from };
@@ -285,15 +292,49 @@ const TAIL_Y = SPINE.y - 0.1;
 const TAIL_FLOOR = -1.5 - TAIL_Y;
 const TAIL_PLATE_BOTTOM = -0.15;
 
-// The physical spine: a slim rail with a lit top, on regular legs.
+// The rail stands on a leg every 4 units, up to the shipping dock's platform.
+// From there on it runs over the dock's own belt, and then out through the
+// gate over the back of the truck, where a leg under the middle would be in
+// the way. So its last two supports straddle: a post either side, and a beam
+// from each to the rail's side, at the rail's own height, which leaves the
+// containers on the belt room to pass under. Each is where it stands, the
+// height of what it stands on, and how far out its posts are.
+const LAST_LEG = -62;
+const STRADDLES = [
+  { z: -66.22, foot: -1.05, x: 1.04 }, // on the platform, between the containers
+  { z: -69.75, foot: -1.5, x: 1.12 }, // outside, against the wall
+];
+const BEAM_Y = SPINE.y - 0.12;
+const BEAM_TOP = BEAM_Y + 0.05;
+
+// A drum between two bearing plates, one at each end of the rail.
+function EndDrum() {
+  return (
+    <>
+      {/* in the rail's own steel, so it merges into the rail's draw call */}
+      <mesh rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.13, 0.13, 0.66, 16]} />
+        <meshStandardMaterial color={PALETTE.steelDark} metalness={0.8} roughness={0.3} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.36, 0, 0]}>
+          <boxGeometry args={[0.06, 0.3, 0.34]} />
+          <meshStandardMaterial color={PALETTE.steelDark} metalness={0.8} roughness={0.3} />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+// The physical spine: a slim rail with a lit top.
 export function Spine() {
   const legs = useMemo(() => {
     const out = [];
-    for (let z = SPINE.startZ - 2; z > SPINE.endZ; z -= 4) out.push(z);
+    for (let z = SPINE.startZ - 2; z >= LAST_LEG; z -= 4) out.push(z);
     return out;
   }, []);
-  const length = SPINE.startZ - SPINE.endZ;
-  const midZ = (SPINE.startZ + SPINE.endZ) / 2;
+  const length = SPINE.startZ - DELIVERY.rail;
+  const midZ = (SPINE.startZ + DELIVERY.rail) / 2;
   const litTop = useLitTop();
   useEffect(
     () => () => {
@@ -330,22 +371,33 @@ export function Spine() {
         </group>
       ))}
 
-      {/* The tail end, where the line starts: a tail drum between two
-          bearing plates, on an end stand of its own. The phone hero looks
-          straight at it, and a rail just stopping past its last leg read as
-          unfinished. */}
+      {STRADDLES.map(({ z, foot, x }) => (
+        <group key={z} position={[0, 0, z]}>
+          {[-x, x].map((at) => (
+            <mesh key={at} position={[at, (foot + BEAM_TOP) / 2, 0]}>
+              <boxGeometry args={[0.09, BEAM_TOP - foot, 0.12]} />
+              <meshStandardMaterial color={PALETTE.steelDark} metalness={0.6} roughness={0.5} />
+            </mesh>
+          ))}
+          <mesh position={[0, BEAM_Y, 0]}>
+            <boxGeometry args={[x * 2, 0.1, 0.1]} />
+            <meshStandardMaterial color={PALETTE.steelDark} metalness={0.6} roughness={0.5} />
+          </mesh>
+        </group>
+      ))}
+
+      {/* the far end, out over the truck */}
+      <group position={[0, TAIL_Y, DELIVERY.rail]}>
+        <EndDrum />
+      </group>
+
+      {/* The tail end, where the line starts, on an end stand of its own. The
+          phone hero looks straight at it, and a rail just stopping past its
+          last leg read as unfinished. */}
       <group position={[0, TAIL_Y, SPINE.startZ]}>
-        {/* in the rail's own steel, so it merges into the rail's draw call */}
-        <mesh rotation={[0, 0, Math.PI / 2]}>
-          <cylinderGeometry args={[0.13, 0.13, 0.66, 16]} />
-          <meshStandardMaterial color={PALETTE.steelDark} metalness={0.8} roughness={0.3} />
-        </mesh>
+        <EndDrum />
         {[-1, 1].map((s) => (
           <group key={s}>
-            <mesh position={[s * 0.36, 0, 0]}>
-              <boxGeometry args={[0.06, 0.3, 0.34]} />
-              <meshStandardMaterial color={PALETTE.steelDark} metalness={0.8} roughness={0.3} />
-            </mesh>
             {/* stand legs from the floor up to the bearing plates */}
             <mesh position={[s * 0.36, (TAIL_FLOOR + TAIL_PLATE_BOTTOM) / 2, -0.05]}>
               <boxGeometry args={[0.1, TAIL_PLATE_BOTTOM - TAIL_FLOOR, 0.1]} />

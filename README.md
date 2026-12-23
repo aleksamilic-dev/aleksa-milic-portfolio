@@ -19,10 +19,15 @@ npm run build
 
 Vite builds into `docs/`, then `scripts/prerender.mjs` loads the built site in
 headless Chrome and writes the settled HUD markup back over `docs/index.html` so
-crawlers and slow connections get the text without running the 3D. React re-mounts
-over it on load. The prerender is best-effort: if `puppeteer` isn't installed (or
-it fails) the build still completes with the plain SPA shell — watch the build
-output for a `[prerender] FAILED` line.
+crawlers and slow connections get the text without running the 3D. The stylesheet
+goes into the page with it, so the text is on screen as soon as the page itself
+has arrived. React re-mounts over it on load, unseen (`src/main.jsx`). What the
+one page hands to the other is in `src/handover.js`: the visitor's place, so
+anyone who's already scrolling, or came by a link to a section like `/#sec-work`,
+stays where they are, and a page that's only laid out as far as the screen, the
+rest following in short steps. The prerender is best-effort: if `puppeteer` isn't
+installed (or it fails) the build still completes with the plain SPA shell — watch
+the build output for a `[prerender] FAILED` line.
 
 GitHub Pages publishes the site from `docs/` on the `master` branch, served at
 [aleksa-milic.com](https://aleksa-milic.com) (see `public/CNAME`). Rebuild and
@@ -70,6 +75,24 @@ and Vite copies the files it references into `docs/assets/`. The prerender adds
 a preload for the one the hero is set in. The dashboard embed does the same
 with its own two faces, whose files sit in `public/fonts/`.
 
+The Latin files don't have the š in Niš, and the Latin Extended ones that do are
+big, so that letter comes from small copies cut down to it, in `src/fonts/`. The
+dashboard's copy, `inter-serbian-wght-normal.woff2`, has the five letters its
+place names can have. Any other letter still comes from the full files. For a new
+version of a font, cut its copy again (`pip install fonttools brotli` first). The
+name IDs keep the font's copyright and licence lines in, as its licence asks:
+
+```bash
+pyftsubset node_modules/@fontsource/dm-mono/files/dm-mono-latin-ext-400-normal.woff2 \
+  --unicodes=U+0160-0161 --layout-features= --name-IDs=0,1,2,3,4,5,6,13,14 \
+  --flavor=woff2 --output-file=src/fonts/dm-mono-400-s-caron.woff2
+```
+
+Until the fonts arrive the text shows in stand-ins, also in `src/fonts.css`: ones the
+device already has, stretched to the same proportions, so the lines break at the
+same words and nothing moves when the real ones come in. If you change a font,
+its stand-in's numbers have to be worked out again.
+
 The CV linked from the contact section is `public/Aleksa_Milic_CV.pdf`. Vite
 copies `public/` into `docs/` verbatim, so replacing that file and rebuilding is
 all it takes to publish a new one.
@@ -105,6 +128,13 @@ Between keyframes the camera follows a curve through the via points in
 `CAMERA_VIAS` / `CAMERA_VIAS_PORTRAIT`, which take it round the machines rather
 than through them. If you move a keyframe or a machine, check that route again.
 
+The machines stand on foundations, and the shadow under everything that touches
+the floor is worked out from a list, `standing()` in `src/scene/floor.jsx`. If you
+move something that stands there, or add it, change the list too. At the far end
+the shipping gate opens onto a loading yard (`src/scene/yard.jsx`), where the belt
+runs out over a truck. The hall has no roof, only trusses, so anything out there
+taller than the end wall would show above it.
+
 ### Keeping it fast
 
 - **The scene draws in a worker.** The page hands its canvas to a worker of
@@ -139,10 +169,16 @@ than through them. If you move a keyframe or a machine, check that route again.
 - **Nothing full-screen over the canvas.** The canvas changes every frame, so
   the browser blends every page layer above it again every frame, at the
   screen's full resolution. The scrims are painted by the scene itself in its
-  last glow pass (`Scrim` in `Scene.jsx`). The page's own copy
+  last glow pass (`src/scene/glow.jsx`). The page's own copy
   (`.canvas-wrap::after`) only shows before the first frame, behind the flat
   backdrop, and if the glow passes go. A full-screen overlay, blend mode or
   backdrop filter added over the scene costs every phone on every frame.
+- **The glow is our own.** `src/scene/glow.jsx` smooths the edges, adds the
+  glow and paints the scrims in a few small passes. It replaced the
+  `postprocessing` library, which turned its edge smoothing off inside a worker
+  without saying so, and it takes the GPU less time. A library that looks for
+  `document` can fail like that in the worker, with nothing in the console, so
+  compare against `?worker=0` after adding one.
 - **One shader at a time.** Opaque surfaces are drawn grouped by shader
   (`DrawOrder` in `Scene.jsx`), and hidden machines are skipped when three
   places the scene each frame (`skipWhileHidden` in `stations.jsx`).

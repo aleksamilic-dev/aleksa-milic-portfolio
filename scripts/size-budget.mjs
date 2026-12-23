@@ -2,8 +2,8 @@
 // CI runs this after the build (.github/workflows/ci.yml) and fails if a
 // budget is broken, so a change can't quietly make the page slower to start:
 // `page` is what every visitor loads before anything else (the HUD and
-// React), `scene` the 3D (three.js, r3f and drei, the glow passes, the
-// scene's own code), which phones and laptops load on top. The scene comes in
+// React), `scene` the 3D (three.js, r3f and drei, and the scene's own
+// code), which phones and laptops load on top. The scene comes in
 // two copies, and a visitor loads one: `scene` is the scene's worker's, the
 // w- files (WorkerScene.jsx), what nearly every browser gets, and
 // `scene-on-page` the page's own, for the browsers whose workers can't draw.
@@ -17,8 +17,8 @@ import { gzipSync } from 'node:zlib';
 
 const BUDGETS = {
   page: { kb: 64, chunks: [/^index-/, /^vendor-/] },
-  scene: { kb: 305, chunks: [/^w-/] },
-  'scene-on-page': { kb: 305, chunks: [/^three-/, /^r3f-/, /^postfx-/, /^Scene-/, /^stations-/] },
+  scene: { kb: 208, chunks: [/^w-/] },
+  'scene-on-page': { kb: 265, chunks: [/^three-/, /^r3f-/, /^Scene-/, /^stations-/] },
 };
 
 const files = readdirSync('docs/assets').filter((f) => f.endsWith('.js'));

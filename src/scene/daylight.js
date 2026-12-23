@@ -20,8 +20,7 @@ import * as THREE from 'three';
 // whatever the floor's colour. So a share of the light (`dayLift`) comes
 // back off every surface it falls on, whatever its colour.
 //
-// In world space. The dock never moves (it doesn't float, see Stations), and
-// ShippingDock sets the gap and the strength every frame.
+// In world space. ShippingDock sets the gap and the strength every frame.
 
 // how far the light comes in (along the ray, from the gate's plane) before
 // the haze starts to take it, and where it's gone

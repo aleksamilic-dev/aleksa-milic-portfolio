@@ -1,5 +1,29 @@
 import { Component, useLayoutEffect } from 'react';
-import * as THREE from 'three';
+import {
+  AmbientLight,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  ColorManagement,
+  ConeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  Fog,
+  Group,
+  HemisphereLight,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  PointLight,
+  Points,
+  SphereGeometry,
+  TorusGeometry,
+  WebGLRenderer,
+} from 'three';
 import { createRoot, extend, useThree } from '@react-three/fiber';
 import { useFactory } from '../store.js';
 import { setPage } from './page.js';
@@ -12,6 +36,41 @@ import { GL_SETTINGS, SceneContents, cameraFor, useSceneState } from './Scene.js
 // re-renders here. The page tells it what it would otherwise read from the
 // document: the scroll (the store's progress and beat), the pointer, input,
 // whether the tab is hidden, the canvas's size, and the scene's props.
+
+// The parts of three.js the scene's JSX is made of: <boxGeometry> needs
+// BoxGeometry here, and so on. <Canvas> hands over all of three.js instead,
+// and then every visitor downloads all of it, 50 kB more. A part that's
+// missing here throws as the scene is built, the page draws the scene itself,
+// and the console says which one it was (WorkerScene.jsx).
+//
+// ColorManagement isn't an element. react-three-fiber looks it up here to
+// learn that three.js converts colours itself. Without it, it converts them
+// too, and every colour in the hall comes out darker and redder, with no
+// error to say why.
+const PARTS = {
+  ColorManagement,
+  AmbientLight,
+  BoxGeometry,
+  BufferAttribute,
+  BufferGeometry,
+  CircleGeometry,
+  Color,
+  ConeGeometry,
+  CylinderGeometry,
+  DirectionalLight,
+  Fog,
+  Group,
+  HemisphereLight,
+  InstancedMesh,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  PlaneGeometry,
+  PointLight,
+  Points,
+  SphereGeometry,
+  TorusGeometry,
+};
 
 // What <Canvas> takes as props, applied the way it applies them: only on a
 // change, so a resolution step or a held draw isn't undone by anything else.
@@ -48,7 +107,7 @@ class Failsafe extends Component {
 }
 
 export function start({ canvas, context, init, post }) {
-  extend(THREE);
+  extend(PARTS);
 
   let hidden = init.hidden;
   const inputs = new Set();
@@ -75,7 +134,7 @@ export function start({ canvas, context, init, post }) {
   const root = createRoot(canvas);
   root.configure({
     gl: (target) => {
-      const gl = new THREE.WebGLRenderer({ ...GL_SETTINGS, canvas: target, context, alpha: true });
+      const gl = new WebGLRenderer({ ...GL_SETTINGS, canvas: target, context, alpha: true });
       gl.toneMappingExposure = GL_SETTINGS.toneMappingExposure;
       return gl;
     },

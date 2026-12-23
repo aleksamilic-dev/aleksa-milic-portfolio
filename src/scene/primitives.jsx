@@ -35,6 +35,9 @@ export const cast = (tone = 'dark', over = {}) => ({
   ...over,
 });
 
+// What the machines' foundations are poured in, down to the hall's floor.
+export const CONCRETE = { color: '#262b30', roughness: 0.94, metalness: 0 };
+
 // The ochre of the floor's painted lines, for anything else in safety paint:
 // the column feet, the bollards at the dock.
 export const SAFETY = { color: '#a8893a', roughness: 0.85, metalness: 0 };

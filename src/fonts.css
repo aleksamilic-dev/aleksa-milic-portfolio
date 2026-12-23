@@ -9,10 +9,67 @@
  * The files are the Fontsource builds of the same fonts (the packages are in
  * package.json). The @font-face rules are written out here rather than
  * imported from the packages so that only what the page uses is built: woff2
- * only, and the Latin and Latin Extended subsets. Latin Extended is there for
- * the š in Niš. A browser fetches a subset only if the page has a character
- * in its unicode-range.
+ * only, and the Latin and Latin Extended subsets. A browser fetches a subset
+ * only if the page has a character in its unicode-range.
+ *
+ * The one letter here that isn't in Latin is the š in Niš. For that alone
+ * every visitor fetched Latin Extended, 28 kB of it between the two faces. So
+ * š and Š have files of their own, cut from those (src/fonts/, and how is in
+ * the README), and the rest of Latin Extended waits until the page has
+ * another letter from it. `no-inline`, because Vite would put files this small
+ * into the stylesheet, and so into the page, ahead of the text.
  */
+
+/* What shows until they arrive, which on a slow connection is what the visitor
+ * reads first. Each stand-in is a font the device already has, stretched to the
+ * real one's proportions, so lines break at the same words and stand as tall,
+ * and nothing on the page moves when the real font comes in. Any one of a
+ * rule's fonts will do: Arial is what Windows and Apple devices have, Roboto is
+ * Android's, and they're as wide as each other to within a hundredth.
+ *
+ * size-adjust is measured on the hero's own words, the ones on screen at the
+ * time. The heights are the real font's (its ascent and descent, over
+ * size-adjust, which scales them too). */
+@font-face {
+  font-family: 'Space Grotesk stand-in';
+  font-weight: 300 500;
+  src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
+  size-adjust: 110%;
+  ascent-override: 89.5%;
+  descent-override: 26.5%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Space Grotesk stand-in';
+  font-weight: 600 700;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
+  size-adjust: 98.6%;
+  ascent-override: 99.8%;
+  descent-override: 29.6%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono stand-in';
+  src: local('Menlo'), local('Menlo-Regular'), local('Droid Sans Mono'), local('DroidSansMono');
+  ascent-override: 99.2%;
+  descent-override: 31%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Consolas stand-in';
+  src: local('Consolas');
+  size-adjust: 109.1%;
+  ascent-override: 90.9%;
+  descent-override: 28.4%;
+  line-gap-override: 0%;
+  font-display: swap;
+}
 
 /* Space Grotesk: one variable file per subset covers every weight. */
 @font-face {
@@ -22,9 +79,18 @@
   font-weight: 300 700;
   src: url('../node_modules/@fontsource-variable/space-grotesk/files/space-grotesk-latin-ext-wght-normal.woff2')
     format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
-    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
+  unicode-range: U+0100-015F, U+0162-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url('./fonts/space-grotesk-s-caron.woff2?no-inline') format('woff2');
+  unicode-range: U+0160-0161;
 }
 
 @font-face {
@@ -46,9 +112,18 @@
   font-weight: 400;
   src: url('../node_modules/@fontsource/dm-mono/files/dm-mono-latin-ext-400-normal.woff2')
     format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
-    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
+  unicode-range: U+0100-015F, U+0162-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304,
+    U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0,
+    U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url('./fonts/dm-mono-400-s-caron.woff2?no-inline') format('woff2');
+  unicode-range: U+0160-0161;
 }
 
 @font-face {

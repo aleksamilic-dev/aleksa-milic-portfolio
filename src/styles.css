@@ -39,8 +39,9 @@
   --text-col: min(580px, 46vw);
   --topbar-h: 74px;
 
-  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-  --font-mono: 'DM Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* the stand-ins show while the real ones are on their way (fonts.css) */
+  --font-display: 'Space Grotesk', 'Space Grotesk stand-in', system-ui, -apple-system, sans-serif;
+  --font-mono: 'DM Mono', 'DM Mono stand-in', 'Consolas stand-in', ui-monospace, 'SF Mono', Menlo, monospace;
 
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
@@ -161,6 +162,33 @@ a {
   animation: none;
 }
 
+/* It also leaves what's below the screen until it's scrolled near. Laying out
+   the whole page before showing the top of it took a slow phone longer than
+   fetching it. React's page starts the same way when the visitor's at the top,
+   and then lays out the rest in short steps (layOutRest in handover.js). */
+.app:not([data-motion]) .section ~ .section,
+.app:not([data-motion]) .project,
+[data-swap='top'] .section ~ .section,
+[data-swap='top'] .project {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 800px;
+}
+
+/* To the browser, near is a screen and a half away, and that's still two whole
+   projects. So for its very first frame the prerendered page has nothing below
+   the hero at all: the animation is over before the second one. (Not on
+   React's page. A part that comes out of hiding there, Chrome counts as one
+   that jumped, and the page's layout shift score goes from 0 to 3.) */
+.app:not([data-motion]) .section ~ .section {
+  animation: after-the-first-frame 1ms step-end;
+}
+
+@keyframes after-the-first-frame {
+  from {
+    content-visibility: hidden;
+  }
+}
+
 /* React mounting over the prerendered page (main.jsx). The page is already on
    screen, so the new shell mustn't fade in again. */
 [data-swap] .app[data-motion] {
@@ -198,8 +226,8 @@ a {
    the chrome stays legible. The content sections below carry their own
    semi-transparent surface, so the factory still drifts visibly behind them.
 
-   Over the 3D, the scene paints these itself in its last pass (Scrim in
-   scene/Scene.jsx, which marks the wrap [data-scrim] while it does), the same
+   Over the 3D, the scene paints these itself in its last pass (SCRIMS in
+   scene/glow.jsx, and it marks the wrap [data-scrim] while it does), the same
    colours blended the same way. As page layers over a canvas that changes
    every frame, the browser had to blend two extra full-screen layers at the
    screen's full resolution into every frame. This one shows before the
@@ -260,11 +288,7 @@ a {
 .section--work,
 .section--skills,
 .section--contact {
-  display: grid;
-  grid-template-columns: minmax(0, var(--page));
-  justify-content: start;
-  padding: 12vh var(--gutter);
-  background: linear-gradient(
+  --fade: linear-gradient(
     90deg,
     var(--surface) 0,
     var(--surface) 50%,
@@ -272,6 +296,11 @@ a {
     rgba(9, 12, 17, 0.2) 90%,
     transparent 100%
   );
+  display: grid;
+  grid-template-columns: minmax(0, var(--page));
+  justify-content: start;
+  padding: 12vh var(--gutter);
+  background: var(--fade);
 }
 
 .section--work {
@@ -607,7 +636,9 @@ a {
   font-size: clamp(16px, 1.6vw, 20px);
   line-height: 1.55;
   color: var(--ink-mute);
-  max-width: 32ch;
+  /* 32 characters of Space Grotesk. In ch it was narrower until the font had
+     arrived, and then half the lines broke at another word. */
+  max-width: 20.51em;
 }
 
 .hero__actions {
@@ -1559,6 +1590,51 @@ a.cert:hover .cert__ext {
   margin-bottom: 5vh;
 }
 
+/* The page ends on the shipping gate, open to the yard outside, right beside
+   the copy. The sections' own fade is still half dark there, so contact's
+   clears sooner: solid as far as its copy reaches, and nearly gone by the
+   gate. At its top edge it's still the fade of the section above, and turns
+   into its own on the way down, so no line shows between the two as they
+   scroll past.
+
+   That goes for every wide screen, down to a small laptop or a tablet held
+   sideways, which still get the 3D camera's wide-screen path (see `portrait`
+   in App.jsx). Held upright, the gate sits behind the copy, so there the
+   surface stays uniform. 1001/1000 rather than 1/1: a square screen gets the
+   upright path. */
+@media (min-width: 1041px), (min-width: 721px) and (min-aspect-ratio: 1001/1000) {
+  .section--contact {
+    isolation: isolate;
+    background: none;
+  }
+
+  .section--contact::before,
+  .section--contact::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+  }
+
+  .section--contact::before {
+    background: var(--fade);
+    mask-image: linear-gradient(#000, transparent 40svh);
+  }
+
+  .section--contact::after {
+    --copy: calc(var(--gutter) + clamp(410px, 46vw, 490px));
+    background: linear-gradient(
+      90deg,
+      var(--surface) 0,
+      var(--surface) var(--copy),
+      rgba(9, 12, 17, 0.32) calc(var(--copy) + 15%),
+      rgba(9, 12, 17, 0.1) calc(var(--copy) + 28%),
+      transparent calc(var(--copy) + 42%)
+    );
+    mask-image: linear-gradient(transparent, #000 40svh);
+  }
+}
+
 .contact {
   max-width: var(--text-col);
 }
@@ -1881,7 +1957,7 @@ a.cert:hover .cert__ext {
   .section--work,
   .section--skills,
   .section--contact {
-    background: var(--surface);
+    --fade: var(--surface);
   }
 
   .project {
@@ -1897,26 +1973,6 @@ a.cert:hover .cert__ext {
 
   .contact {
     max-width: none;
-  }
-}
-
-/* Landscape screens in that band (a small laptop, a tablet held sideways)
-   still get the 3D camera's wide-screen path (see `portrait` in App.jsx),
-   which leaves the shipping gate to the right of the contact copy, and that
-   copy stays in the left half. So contact keeps the wide-screen fade there,
-   and the gate's daylight shows at the end of the page. Held upright, the
-   gate sits behind the copy, so the uniform surface stays. 1001/1000 rather
-   than 1/1: a square screen gets the upright path. */
-@media (min-width: 721px) and (max-width: 1040px) and (min-aspect-ratio: 1001/1000) {
-  .section--contact {
-    background: linear-gradient(
-      90deg,
-      var(--surface) 0,
-      var(--surface) 50%,
-      rgba(9, 12, 17, 0.55) 72%,
-      rgba(9, 12, 17, 0.2) 90%,
-      transparent 100%
-    );
   }
 }
 

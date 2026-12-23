@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { PALETTE, STATION_GAP, ZONE_COLORS, ZONE_NAMES } from '../data.js';
 import { LATE } from './batch.jsx';
+import { GATE } from './gateway.js';
 import { fontReady, makeCanvas } from './page.js';
 import { SAFETY, cast, steel } from './primitives.jsx';
 import { DUCT, TAPS, TRAY } from './services.js';
@@ -20,7 +21,7 @@ import { DUCT, TAPS, TRAY } from './services.js';
 // HALL.back, just behind the shipping gate. The roof trusses sit every BAY
 // along it (Facility in scene/Scene.jsx), and the walls' window bays line
 // up with them.
-const HALL = { front: 14, back: -69.1, wall: 9.2, floor: -1.5, roof: 6.4 };
+const HALL = { front: 14, back: GATE.wall, wall: 9.2, floor: -1.5, roof: 6.4 };
 const BAY = 6;
 const COLUMN_X = 8.5;
 
@@ -123,14 +124,26 @@ function Walls() {
 
   // The end wall has no windows: at Contact the camera faces it close up,
   // and a row of them would sit right behind the heading. So the gate is the
-  // only light in it. It still shares the side walls' material (one draw
-  // call), with every uv pinned to a plain stretch of the texture.
-  const endWall = useMemo(() => {
-    const geo = new THREE.PlaneGeometry(HALL.wall * 2, WALL_H);
-    const uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, ...PLAIN_UV);
-    return geo;
-  }, []);
+  // only light in it, a real opening onto the yard outside (yard.jsx), with
+  // the wall in four pieces round it. It still shares the side walls'
+  // material (one draw call), with every uv pinned to a plain stretch of the
+  // texture.
+  const endWall = useMemo(
+    () =>
+      [
+        [-HALL.wall, -GATE.half, HALL.floor, HALL.roof],
+        [GATE.half, HALL.wall, HALL.floor, HALL.roof],
+        [-GATE.half, GATE.half, GATE.top, HALL.roof],
+        [-GATE.half, GATE.half, HALL.floor, GATE.bottom],
+      ].map(([x0, x1, y0, y1]) => {
+        const geo = new THREE.PlaneGeometry(x1 - x0, y1 - y0);
+        geo.translate((x0 + x1) / 2, (y0 + y1) / 2, HALL.back);
+        const uv = geo.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, ...PLAIN_UV);
+        return geo;
+      }),
+    [],
+  );
 
   // Over the entrance, the front wall closes the gap between the doorway's
   // header and the roof. It faces out, toward the camera as it comes in, so
@@ -160,7 +173,9 @@ function Walls() {
       <mesh position={[HALL.wall, y, mid]} rotation={[0, -Math.PI / 2, 0]} material={material} renderOrder={LATE}>
         <planeGeometry args={[length, WALL_H]} />
       </mesh>
-      <mesh position={[0, y, HALL.back]} geometry={endWall} material={material} renderOrder={LATE} />
+      {endWall.map((geometry, i) => (
+        <mesh key={i} geometry={geometry} material={material} renderOrder={LATE} />
+      ))}
       <mesh
         position={[0, (fasciaBottom + HALL.roof) / 2, HALL.front]}
         geometry={fascia}
@@ -934,7 +949,7 @@ const DOORS = [
 const DOOR_LINES = DOORS.map((d) => d.z);
 
 // every column in the hall, the doorways' heavier ones where both stand
-function useColumns(trusses) {
+export function useColumns(trusses) {
   return useMemo(() => {
     const at = new Map();
     const add = (z, size) => [-1, 1].forEach((s) => at.set(`${s}:${z}`, { x: s * COLUMN_X, z, size }));
@@ -944,8 +959,7 @@ function useColumns(trusses) {
   }, [trusses]);
 }
 
-export function Hall({ trusses }) {
-  const columns = useColumns(trusses);
+export function Hall({ trusses, columns }) {
   return (
     <group>
       <Walls />

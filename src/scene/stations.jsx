@@ -1,14 +1,14 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Float } from '@react-three/drei';
-import { MACHINES, PALETTE, SPINE, STATION_GAP, ZONE_COLORS } from '../data.js';
+import { MACHINES, PALETTE, SPINE, STATION_GAP } from '../data.js';
 import { useFactory } from '../store.js';
 import { batchPulse, flow } from './flow.jsx';
 import { LIVE, StaticBatch } from './batch.jsx';
-import { Band, BoltRing, Gear, HazardStripes, Node, Pipe, SAFETY, Screen, cast, steel } from './primitives.jsx';
+import { Band, BoltRing, CONCRETE, Gear, HazardStripes, Node, Pipe, SAFETY, Screen, cast, steel } from './primitives.jsx';
 import { DUCT, TAPS } from './services.js';
 import { SUNLIT } from './daylight.js';
+import { GATE } from './gateway.js';
 import { PULSE, setPulse } from './pulse.js';
 
 // Where machine i sits along the belt, as distance from its head: what
@@ -65,10 +65,18 @@ export function IngestionDock() {
   return (
     <group>
 
-      {/* base pad */}
+      {/* base pad, on a concrete pier and its footing, down to the floor */}
       <mesh position={[0, -0.4, 0]}>
         <cylinderGeometry args={[1.2, 1.36, 0.42, 24]} />
         <meshStandardMaterial {...cast('dark')} />
+      </mesh>
+      <mesh position={[0, -0.99, 0]}>
+        <cylinderGeometry args={[1.42, 1.48, 0.76, 32]} />
+        <meshStandardMaterial {...CONCRETE} />
+      </mesh>
+      <mesh position={[0, -1.435, 0]}>
+        <cylinderGeometry args={[1.6, 1.62, 0.13, 32]} />
+        <meshStandardMaterial {...CONCRETE} />
       </mesh>
       <BoltRing count={12} radius={1.12} r={0.045} position={[0, -0.16, 0]} />
 
@@ -438,6 +446,20 @@ export function ProcessingHall() {
         <meshStandardMaterial {...cast('dark')} />
       </mesh>
       <HazardStripes w={3.4} h={0.2} position={[0, -1.62, 0.75]} />
+      {/* the beam stands on two concrete piers, one under each roller stand,
+          each on a footing on the floor */}
+      {[-1.42, 1.42].map((x) => (
+        <group key={x} position={[x, 0, 0]}>
+          <mesh position={[0, -2.15, 0]}>
+            <boxGeometry args={[0.82, 0.76, 1.34]} />
+            <meshStandardMaterial {...CONCRETE} />
+          </mesh>
+          <mesh position={[0, -2.59, 0]}>
+            <boxGeometry args={[1.06, 0.12, 1.6]} />
+            <meshStandardMaterial {...CONCRETE} />
+          </mesh>
+        </group>
+      ))}
       {/* the trunnion rollers' grease feed: a lubricator on the near stand,
           a line down to its roller, and one along the top of the beam and
           up to the far stand's */}
@@ -722,6 +744,11 @@ export function StorageVault() {
       <mesh position={[0, -0.62, -0.1]}>
         <boxGeometry args={[2.7, 0.3, 1.9]} />
         <meshStandardMaterial {...cast('dark')} />
+      </mesh>
+      {/* on a concrete pad poured on the floor */}
+      <mesh position={[0, -0.96, -0.1]}>
+        <boxGeometry args={[2.9, 0.38, 2.1]} />
+        <meshStandardMaterial {...CONCRETE} />
       </mesh>
 
       {/* three storage modules, faces on +Z */}
@@ -1052,11 +1079,18 @@ export function ControlRoom() {
         <boxGeometry args={[7.7, 0.3, 0.82]} />
         <meshStandardMaterial {...steel('dark', { roughness: 0.45 })} />
       </mesh>
+      {/* the posts, down to a base plate on the floor */}
       {[-3.55, 3.55].map((x) => (
-        <mesh key={x} position={[x, -0.55, -0.08]}>
-          <boxGeometry args={[0.28, 4.5, 0.72]} />
-          <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
-        </mesh>
+        <group key={x} position={[x, 0, -0.08]}>
+          <mesh position={[0, -0.575, 0]}>
+            <boxGeometry args={[0.28, 4.55, 0.72]} />
+            <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
+          </mesh>
+          <mesh position={[0, -2.83, 0]}>
+            <boxGeometry args={[0.52, 0.04, 0.96]} />
+            <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
+          </mesh>
+        </group>
       ))}
       <RoomFittings />
 
@@ -1136,6 +1170,11 @@ export function ControlRoom() {
           <boxGeometry args={[4.6, 0.8, 0.6]} />
           <meshStandardMaterial {...cast('dark')} />
         </mesh>
+        {/* its plinth, set back a little, down to the floor */}
+        <mesh position={[0, -0.91, -0.18]}>
+          <boxGeometry args={[4.44, 0.18, 0.5]} />
+          <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
+        </mesh>
 
         {/* two operator monitors on stands, canted toward the seat */}
         {[-0.9, 0.9].map((x, i) => (
@@ -1192,17 +1231,24 @@ export function ControlRoom() {
           <boxGeometry args={[0.62, 1.0, 0.12]} />
           <meshStandardMaterial {...cast('dark', { roughness: 0.7 })} />
         </mesh>
-        <mesh position={[0, -0.42, 0]}>
-          <cylinderGeometry args={[0.06, 0.06, 0.7, 10]} />
+        <mesh position={[0, -0.47, 0]}>
+          <cylinderGeometry args={[0.06, 0.06, 0.8, 10]} />
           <meshStandardMaterial {...steel('dark', { roughness: 0.4 })} />
         </mesh>
+        {/* five arms, each on a castor */}
         {[0, 1, 2, 3, 4].map((i) => {
           const a = (i / 5) * Math.PI * 2;
           return (
-            <mesh key={a} position={[Math.cos(a) * 0.3, -0.76, Math.sin(a) * 0.3]} rotation={[0, -a, 0]}>
-              <boxGeometry args={[0.34, 0.05, 0.07]} />
-              <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
-            </mesh>
+            <group key={a} rotation={[0, -a, 0]}>
+              <mesh position={[0.24, -0.855, 0]}>
+                <boxGeometry args={[0.46, 0.05, 0.07]} />
+                <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
+              </mesh>
+              <mesh position={[0.43, -0.915, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.035, 0.035, 0.05, 10]} />
+                <meshStandardMaterial {...cast('dark', { roughness: 0.7 })} />
+              </mesh>
+            </group>
           );
         })}
       </group>
@@ -1273,15 +1319,15 @@ function Crate({ size = 0.8, w = size * 1.1, h = size, d = size * 1.35, lit = fa
 // visitor reaches Contact it rolls all the way up into the lintel
 // (flow.gate) and the daylight floods in. Measured in the portal's own
 // space: the opening runs from -1.31 to 1.31.
-const OPENING_TOP = 1.31;
-const OPENING_HALF = 1.25; // half its width
+const OPENING_TOP = (GATE.top - GATE.bottom) / 2;
+const OPENING_HALF = GATE.half; // half its width
 const SHUTTER_REST = 0.45; // the bottom edge at rest, clear of the packets
 const SHUTTER_Z = 0.06; // it runs in the middle of the frame's depth
 const SLAT = 0.13;
 const DAYLIGHT = new THREE.Color('#ffe7c4');
-// where the portal sits in the dock, and the dock down the hall
-const PORTAL = [0, 0.35, -4.5];
+// where the dock is down the hall, and the portal in it (gateway.js)
 const DOCK_Z = MACHINES[MACHINES.length - 1].z;
+const PORTAL = [0, (GATE.top + GATE.bottom) / 2, GATE.z - DOCK_Z];
 // The daylight that comes in through the gap under the shutter, across the
 // platform and the floor in front of it (daylight.js): its strength at rest,
 // and once the door's open. Picked from side-by-side screenshots: stronger,
@@ -1536,10 +1582,6 @@ export function ShippingDock() {
       DOCK_Z + PORTAL[2] + SHUTTER_Z,
     );
     SUNLIT.uniforms.dayColor.value.copy(DAYLIGHT).multiplyScalar(SUN_REST + (SUN_OPEN - SUN_REST) * open);
-    // brighter as the door clears it: more of the sky in view. Past 1 it
-    // stays white and the extra goes into the glow round the doorway, which
-    // is what carries through the scrim over the scene.
-    setPulse(PULSE.gateDaylight, DAYLIGHT, 0.9 + 2.1 * open);
     // the beacon pulses while the door is on its way up or down, most of all
     // halfway, and glows steady once it's open
     const moving = 4 * open * (1 - open);
@@ -1559,11 +1601,15 @@ export function ShippingDock() {
         <Bollard key={x} position={[x, -1.5, 1.85]} />
       ))}
 
-      {/* the forklift that loads the platform, parked beside it with its
-          forks turned a little toward the hall, and a stack of empty pallets
-          off to its left (from the Contact stop, behind it they read as a
-          load on its roof) */}
-      <Forklift position={[-4.4, -1.5, 0.5]} rotation={[0, -0.3, 0]} />
+      {/* the forklift that loads the platform, parked beside it with a
+          container on its forks, set down, and a stack of empty pallets off
+          to its left (from the Contact stop, behind it they read as a load
+          on its roof) */}
+      <group position={[-4.4, -1.5, 0.5]} rotation={[0, -0.3, 0]}>
+        <Forklift />
+        <Pallet position={[1.52, 0, 0]} />
+        <Crate position={[1.52, 0.46, 0]} size={0.66} rotation={[0, 0.06, 0]} />
+      </group>
       {[0, 0.12, 0.24].map((y, i) => (
         <Pallet key={y} position={[-6.4, -1.5 + y, -1.2]} rotation={[0, (i - 1) * 0.05, 0]} />
       ))}
@@ -1633,15 +1679,10 @@ export function ShippingDock() {
         <meshBasicMaterial color={PALETTE.blueDeep} toneMapped={false} transparent opacity={0.55} />
       </mesh>
 
-      {/* dispatch gate at the far end: a framed doorway out to daylight,
-          with a roller shutter */}
+      {/* dispatch gate at the far end: a framed doorway out to the yard
+          (yard.jsx), with a roller shutter */}
       <group position={PORTAL}>
-        {/* backing slab, set behind the opening */}
-        <mesh position={[0, 0, -0.36]}>
-          <boxGeometry args={[3.9, 4.0, 0.4]} />
-          <meshStandardMaterial {...cast('dark')} />
-        </mesh>
-        {/* frame — four bars around the opening */}
+        {/* frame: four bars around the opening */}
         {[
           [0, 1.66, 3.9, 0.7],
           [0, -1.66, 3.9, 0.7],
@@ -1653,11 +1694,6 @@ export function ShippingDock() {
             <meshStandardMaterial {...steel('dark', { roughness: 0.5 })} />
           </mesh>
         ))}
-        {/* the daylight outside, filling the doorway */}
-        <mesh userData={{ pulse: PULSE.gateDaylight }} position={[0, 0, -0.1]}>
-          <planeGeometry args={[2 * OPENING_HALF, 2 * OPENING_TOP]} />
-          <meshStandardMaterial color="#000000" emissive={DAYLIGHT} emissiveIntensity={0.9} toneMapped={false} />
-        </mesh>
         {/* the roller shutter, its edges run in the jambs, and its weighted
             bottom rail */}
         <mesh userData={LIVE} ref={shutter} position={[0, 0.88, SHUTTER_Z]}>
@@ -1745,17 +1781,18 @@ export function ShippingDock() {
         </group>
       </group>
 
-      {/* staged containers on the platform, either side of the belt */}
+      {/* staged containers on the platform, either side of the belt, low
+          enough to leave the view out of the gate clear */}
       <Crate position={[-1.3, -0.62, -0.3]} size={0.84} rotation={[0, 0.12, 0]} />
-      <Crate position={[-1.26, 0.14, -0.34]} size={0.66} rotation={[0, -0.1, 0]} />
       <Crate position={[1.32, -0.64, -1.5]} size={0.8} rotation={[0, -0.16, 0]} />
       <Crate position={[1.28, -0.68, -2.9]} size={0.72} rotation={[0, 0.24, 0]} />
 
-      {/* container in transit down the belt toward the gate, batched with
-          materials of its own, which its fade changes */}
-      <group userData={LIVE} ref={crate} position={[0, -0.18, 1.5]}>
+      {/* container in transit down the belt toward the gate, small enough to
+          pass under the rail, batched with materials of its own, which its
+          fade changes */}
+      <group userData={LIVE} ref={crate} position={[0, -0.25, 1.5]}>
         <StaticBatch own extend={SUNLIT}>
-          <Crate size={0.82} lit />
+          <Crate size={0.7} lit />
         </StaticBatch>
       </group>
     </group>
@@ -1778,10 +1815,9 @@ const BUILT_IN = MACHINE_PARTS.length - 1;
 
 // Where the control room's wiring lands on a machine (TAPS in services.js;
 // the tray and the cables are in hall.jsx): a junction box with a gland on
-// top for the cable and a light in the control room's green. It's part of
-// the machine, so it floats with it, and the gland is wide enough round the
-// cable to hide that. `z` is the machine's place down the hall: the tap is
-// in world coordinates, the box goes in the machine's own.
+// top for the cable and a light in the control room's green. `z` is the
+// machine's place down the hall: the tap is in world coordinates, the box
+// goes in the machine's own.
 function JunctionBox({ tap, z }) {
   const [w, h, d] = tap.size;
   const glands = tap.riser ? [-0.12, 0, 0.12] : [0];
@@ -1822,79 +1858,6 @@ const MACHINE_ELEMENTS = MACHINE_PARTS.map((Machine, i) => (
   </StaticBatch>
 ));
 
-// The light from a zone's ceiling strips, pooled on the floor round its
-// machine: a soft round falloff, added on top of the floor in the zone's
-// colour (ZONE_COLORS in data.js). Big and soft, so it still reads through
-// the scrim behind the copy where fine detail doesn't. With it, the station
-// marker: a thin ring in the same colour. Each is one instanced mesh across
-// the five machines, so the pair costs two draw calls in all.
-const POOL_SIZE = [10, 12]; // across, along the hall
-const POOL_OPACITY = 0.5;
-
-// lays one flat instance at each machine, in its zone's colour
-function useZoneInstances(ref, y) {
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    const m = new THREE.Matrix4();
-    const flat = new THREE.Matrix4().makeRotationX(-Math.PI / 2);
-    const color = new THREE.Color();
-    MACHINES.forEach((machine, i) => {
-      mesh.setMatrixAt(i, m.makeTranslation(0, y, machine.z).multiply(flat));
-      mesh.setColorAt(i, color.set(ZONE_COLORS[i]));
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [ref, y]);
-}
-
-function ZoneFloor() {
-  const pools = useRef();
-  const rings = useRef();
-  const falloff = usePoolTexture();
-  useZoneInstances(pools, -1.465);
-  useZoneInstances(rings, -1.46);
-  return (
-    <>
-      <instancedMesh ref={pools} args={[undefined, undefined, MACHINES.length]}>
-        <planeGeometry args={POOL_SIZE} />
-        <meshBasicMaterial
-          map={falloff}
-          transparent
-          opacity={POOL_OPACITY}
-          blending={THREE.AdditiveBlending}
-          depthWrite={false}
-          toneMapped={false}
-        />
-      </instancedMesh>
-      <instancedMesh ref={rings} args={[undefined, undefined, MACHINES.length]}>
-        <ringGeometry args={[1.7, 1.78, 48]} />
-        <meshBasicMaterial toneMapped={false} transparent opacity={0.3} />
-      </instancedMesh>
-    </>
-  );
-}
-
-function usePoolTexture() {
-  return useMemo(() => {
-    const n = 64;
-    const data = new Uint8Array(n * n * 4);
-    for (let y = 0; y < n; y++) {
-      for (let x = 0; x < n; x++) {
-        const r = Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2;
-        const v = Math.round(Math.max(0, 1 - r) ** 1.6 * 255);
-        data.set([v, v, v, 255], (y * n + x) * 4);
-      }
-    }
-    const tex = new THREE.DataTexture(data, n, n);
-    tex.magFilter = THREE.LinearFilter;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.generateMipmaps = true;
-    tex.needsUpdate = true;
-    return tex;
-  }, []);
-}
-
 // Each frame three works out where every object in the scene is, hidden or
 // not, from the top down. A hidden machine is left out of that until it
 // shows again (a ref callback, so it's set on the group once). Then its own
@@ -1913,29 +1876,12 @@ export function Stations() {
   // their shaders then) — building one mid-scroll cost a ~400ms frame. Only the
   // focused machine and its neighbours are drawn (`visible`); the rest sit
   // hidden, which costs nothing to render, and nothing to place either
-  // (skipWhileHidden). Only the machine in focus floats,
-  // and never the shipping dock: it's built into the hall's end wall
-  // (scene/hall.jsx), and swaying, its gate frame shifted against the wall.
+  // (skipWhileHidden). None of them moves as a whole: each stands on a
+  // foundation on the hall's floor, and what's alive is inside it.
   const focus = useFactory((s) => Math.round(s.beat));
-  return (
-    <>
-      <ZoneFloor />
-      {MACHINES.map((machine, i) => {
-        const dist = Math.abs(i - focus);
-        return (
-          <group key={machine.id} ref={skipWhileHidden} position={[0, 0, machine.z]} visible={dist <= 1}>
-            <Float
-              enabled={dist === 0 && i !== BUILT_IN}
-              speed={0.7}
-              rotationIntensity={0.04}
-              floatIntensity={0.09}
-              floatingRange={[-0.03, 0.03]}
-            >
-              {MACHINE_ELEMENTS[i]}
-            </Float>
-          </group>
-        );
-      })}
-    </>
-  );
+  return MACHINES.map((machine, i) => (
+    <group key={machine.id} ref={skipWhileHidden} position={[0, 0, machine.z]} visible={Math.abs(i - focus) <= 1}>
+      {MACHINE_ELEMENTS[i]}
+    </group>
+  ));
 }

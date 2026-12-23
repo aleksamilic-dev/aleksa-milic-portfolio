@@ -11,12 +11,19 @@
 <style>
   /* Inter and IBM Plex Mono, served from this origin (public/fonts/) rather
      than from Google Fonts, like the page that frames this one. The files are
-     the Fontsource 5.3.0 builds. Inter is one variable file per subset, and
-     Latin Extended is there for the š and ž in the territory names. */
+     the Fontsource 5.3.0 builds, one variable file per subset for Inter. The
+     territory names need š and ž, and Latin Extended is 85 kB, so the letters
+     SR_LATIN (below) can make have a file of their own, cut from it. The rest
+     of it is fetched only if the page ever has another letter from it. */
   @font-face {
     font-family: "Inter"; font-style: normal; font-display: swap; font-weight: 100 900;
     src: url("fonts/inter-latin-ext-wght-normal.woff2") format("woff2");
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+    unicode-range: U+0100-0105, U+0108-010B, U+010E-010F, U+0112-015F, U+0162-017C, U+017F-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  }
+  @font-face {
+    font-family: "Inter"; font-style: normal; font-display: swap; font-weight: 100 900;
+    src: url("fonts/inter-serbian-wght-normal.woff2") format("woff2");
+    unicode-range: U+0106-0107, U+010C-010D, U+0110-0111, U+0160-0161, U+017D-017E;
   }
   @font-face {
     font-family: "Inter"; font-style: normal; font-display: swap; font-weight: 100 900;

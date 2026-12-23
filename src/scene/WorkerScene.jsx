@@ -13,6 +13,27 @@ export const canDrawInWorker =
   typeof HTMLCanvasElement === 'function' &&
   'transferControlToOffscreen' in HTMLCanvasElement.prototype;
 
+const newWorker = () => new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'scene' });
+
+// A worker started before there's a canvas for it, for the scene below to use.
+// main.jsx does that while it's still getting the page ready for React, so the
+// scene's code is read on the worker's own thread in the meantime, and the 3D
+// is there that much sooner. All it can say this early is that it failed, and
+// then the scene starts one itself, and hears why.
+let ahead = null;
+export function startAhead() {
+  if (!canDrawInWorker) return;
+  try {
+    ahead = newWorker();
+  } catch {
+    return;
+  }
+  ahead.onmessage = ahead.onerror = () => {
+    ahead?.terminate();
+    ahead = null;
+  };
+}
+
 // The page's side of the scene's worker. It renders the canvas, hands it to
 // the worker once the canvas has a size, and from then on tells the worker
 // everything the scene reads from the page: the scroll, the pointer, input,
@@ -39,28 +60,34 @@ export default function WorkerScene({ tier, portrait, still, onFallback }) {
     let worker = null;
     const stops = [];
     let gaveUp = false;
-    const giveUp = () => {
+    // `why` only when something broke. A browser whose workers can't draw is
+    // nothing to report, but a scene that failed in the worker looks the same
+    // on the page, just slower, so it has to say so somewhere.
+    const giveUp = (why) => {
       if (gaveUp) return;
       gaveUp = true;
+      if (why) console.error('The 3D failed in its worker, so the page draws it instead:', why);
       fallback.current();
     };
 
     const begin = (width, height) => {
       let offscreen;
       try {
+        worker = ahead ?? newWorker();
+        ahead = null;
         offscreen = canvas.transferControlToOffscreen();
-        worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module', name: 'scene' });
-      } catch {
-        giveUp();
+      } catch (error) {
+        giveUp(error);
         return;
       }
       const send = (message) => worker.postMessage(message);
       post.current = send;
       worker.onmessage = ({ data }) => {
         if (data.type === 'mark') wrap?.toggleAttribute(MARKS[data.name], data.on);
-        else if (data.type === 'unsupported' || data.type === 'failed') giveUp();
+        else if (data.type === 'unsupported') giveUp();
+        else if (data.type === 'failed') giveUp(data.why);
       };
-      worker.onerror = giveUp;
+      worker.onerror = (e) => giveUp(e.message || 'it did not load');
 
       const { progress, beat } = useFactory.getState();
       sent.current = props.current;
