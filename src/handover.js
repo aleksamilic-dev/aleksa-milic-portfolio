@@ -15,6 +15,21 @@ const PLACES = '.section[id], .project[id]';
 
 let place = null;
 
+// A link to a section, like /#sec-work, is a place from the start. The browser
+// goes there itself, but on the static page, at about the moment that goes, and
+// while the parts above the section are still growing to their real height. So
+// until the visitor scrolls it themselves, where that page has got to says
+// nothing: the section they asked for is the place.
+let linked = window.location.hash.slice(1);
+if (linked) {
+  const moved = () => {
+    linked = '';
+  };
+  ['wheel', 'touchmove', 'keydown', 'pointerdown'].forEach((type) =>
+    window.addEventListener(type, moved, { once: true, capture: true, passive: true }),
+  );
+}
+
 // How far down the page a part starts. Added up from its offsets, because
 // they leave out the 10px a part is moved down by until it fades in.
 function startOf(part, page) {
@@ -23,15 +38,33 @@ function startOf(part, page) {
   return y;
 }
 
-export function keepPlace(page) {
-  place = null;
-  if (page.scrollTop < 1) return;
+function placeOn(page, parts) {
+  if (linked && document.getElementById(linked)?.matches(PLACES)) return { id: linked, into: 0 };
+  let found = null;
+  if (page.scrollTop < 1) return found;
   // in the order they come, a section before its projects
-  for (const part of page.querySelectorAll(PLACES)) {
+  for (const part of parts) {
     const into = page.scrollTop - startOf(part, page);
     if (into < -1) break;
-    place = { id: part.id, into };
+    found = { id: part.id, into };
   }
+  return found;
+}
+
+// Keeps hold of the place for as long as the static page is up: on every
+// scroll, and when a part above it gets its real height (they're laid out as
+// they're neared, styles.css), which moves what's on the screen without one.
+export function keepPlace(page) {
+  const parts = [...page.querySelectorAll(PLACES)];
+  const note = () => {
+    // React's page has replaced it. What it was left at stands.
+    if (page.isConnected) place = placeOn(page, parts);
+    else heights.disconnect();
+  };
+  const heights = new ResizeObserver(note);
+  parts.forEach((part) => heights.observe(part));
+  page.addEventListener('scroll', note, { passive: true });
+  note();
 }
 
 export function returnToPlace(page) {

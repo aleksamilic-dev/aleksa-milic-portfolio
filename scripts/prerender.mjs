@@ -169,8 +169,12 @@ try {
       // swaps in a fresh one and every visitor pays for each embed twice. That
       // includes the cross-origin dbt docs even on phones, where React renders
       // a hand-off link instead of the frame. React sets its own src, so the
-      // static copies don't need one.
-      document.querySelectorAll('iframe').forEach((f) => f.removeAttribute('src'));
+      // static copies don't need one. Nor the height the page in it reported,
+      // which is for this window's width: the stylesheet holds the room.
+      document.querySelectorAll('iframe').forEach((f) => {
+        f.removeAttribute('src');
+        f.style.removeProperty('height');
+      });
       // Styles a library injects at runtime (prod Vite emits a <link>, which
       // withStyles puts in the page after this, so anything here is dead).
       document.querySelectorAll('head > style').forEach((s) => s.remove());

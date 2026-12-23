@@ -329,7 +329,13 @@ function ProjectEmbed({ embed, onLink, onActivate }) {
   // it's already a breakpoint here. Narrower than that, hand off to the docs.
   const wide = useMediaQuery('(min-width: 1100px)');
   const showFrame = !embed.external || wide;
-  const height = embed.height || ownHeight || (wide ? embed.room.wide : embed.room.narrow);
+  // How tall the page in the frame says it is. Until it has, the stylesheet
+  // holds room for it, by the width of the screen (.project__embed-hold).
+  const size = {
+    '--room-wide': embed.room && `${embed.room.wide}px`,
+    '--room-narrow': embed.room && `${embed.room.narrow}px`,
+    height: embed.height || ownHeight || undefined,
+  };
 
   useEffect(() => {
     if (!source) return; // cross-origin frame — nothing will talk back
@@ -383,12 +389,12 @@ function ProjectEmbed({ embed, onLink, onActivate }) {
               scrolling={embed.inset ? 'no' : undefined}
               style={{
                 pointerEvents: embed.external && !live ? 'none' : undefined,
-                ...(embed.inset ? null : { height }),
+                ...(embed.inset ? null : size),
               }}
             />
           ) : embed.inset ? null : (
             // holds the frame's height until the page goes in (useNear)
-            <div className="project__embed-hold" style={{ height }} />
+            <div className="project__embed-hold" style={size} />
           )}
           {embed.external && !live ? (
             <button

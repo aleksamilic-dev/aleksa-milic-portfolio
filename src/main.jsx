@@ -36,16 +36,9 @@ const mount = () => startTransition(() => createRoot(container).render(<App />))
 function takeOver() {
   // `top`: only what's on the screen is laid out for now (handover.js)
   document.documentElement.setAttribute('data-swap', 'top');
-  const page = container.querySelector('.viewport');
-
-  // A link to a section, like /#sec-work. The browser goes there itself, but
-  // only once everything has loaded, and by then this page is gone.
-  const linked = window.location.hash && document.getElementById(window.location.hash.slice(1));
-  if (linked && page.scrollTop === 0) linked.scrollIntoView({ behavior: 'instant' });
 
   // wherever they are by the time React's page is there, it starts there
-  keepPlace(page);
-  page.addEventListener('scroll', () => keepPlace(page), { passive: true });
+  keepPlace(container.querySelector('.viewport'));
 
   // the 3D's code can be read in the meantime, on the worker's own thread
   if (drawsScene() && !useFactory.getState().calm) startAhead();

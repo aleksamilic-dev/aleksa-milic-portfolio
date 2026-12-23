@@ -1085,6 +1085,22 @@ a {
   width: 100%;
 }
 
+/* The room held for a frame until the page in it has said how tall it is
+   (`room` in data.js). It's picked here and not by the script, because the
+   prerendered page is made on a wide screen, and on a phone it held 340px too
+   little: what's below the frame jumped down as React's page took over. */
+.project__embed-frame iframe,
+.project__embed-hold {
+  height: var(--room-narrow);
+}
+
+@media (min-width: 1100px) {
+  .project__embed-frame iframe,
+  .project__embed-hold {
+    height: var(--room-wide);
+  }
+}
+
 .project__embed-note {
   margin: 0;
   font-family: var(--font-mono);
