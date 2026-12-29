@@ -49,8 +49,10 @@ assets differ from that fresh build.
 
 All copy and the scene layout live in `src/data.js`, and every section is filled
 in. The schema.org profile search engines read (`src/ui/StructuredData.jsx`) is
-built from the same file, so it can't drift from the page. The `<title>` and meta
-description stay in `index.html`.
+built from the same file, so it can't drift from the page. `SITE.updated` in there
+is the date search engines see the page as last changed, in the schema and in the
+sitemap. Change it when the copy changes. The `<title>` and meta description stay
+in `index.html`.
 
 Each project shows its evidence in its own way:
 

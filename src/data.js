@@ -33,6 +33,12 @@ export const SITE = {
     'multi-cloud data platforms on Databricks, Azure Data Factory, and Spark.',
   // The field in general, listed ahead of the SKILLS tools.
   topics: ['Data engineering', 'ETL', 'Data warehousing'],
+  // When the page last changed in a way its readers would notice: the copy,
+  // the links, or the facts in the schema. Search engines go by it when they
+  // decide whether to come back, so change it along with those, and leave it
+  // alone for work on the 3D or the build. The schema and docs/sitemap.xml
+  // both take their date from here.
+  updated: '2026-12-29T01:22:00+01:00',
 };
 
 // --- who ----------------------------------------------------------------

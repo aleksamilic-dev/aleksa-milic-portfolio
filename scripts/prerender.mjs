@@ -12,9 +12,21 @@
 import { preview } from 'vite';
 import { readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { SITE } from '../src/data.js';
 
 const PORT = 4179;
 const ROUTES = [{ path: '/', out: 'docs/index.html' }];
+
+// Vite copies public/sitemap.xml into docs/ as it is. Its date is put in here,
+// from the same place the schema takes its own (SITE.updated in src/data.js),
+// so there's one to change and the two can't disagree. This goes first because
+// it needs no browser, and the rest of the script gives up without one.
+const sitemap = resolve('docs/sitemap.xml');
+await writeFile(
+  sitemap,
+  (await readFile(sitemap, 'utf8')).replace(/<lastmod>[^<]*/, `<lastmod>${SITE.updated}`),
+  'utf8',
+);
 
 // The fonts the first screen is set in: the hero's name and copy, and the
 // mono labels around it (the topbar, the kicker, the buttons, the photo
