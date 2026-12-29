@@ -28,6 +28,11 @@ export const PALETTE = {
 // before any JS runs.
 export const SITE = {
   url: 'https://aleksa-milic.com/',
+  // The name as it's written in Serbian, in Latin and in Cyrillic. The page
+  // itself only ever says "Milic", so this is what tells a search engine that
+  // someone typing either of these means the same person. Schema only: it's
+  // not drawn anywhere.
+  alternateNames: ['Aleksa Milić', 'Алекса Милић'],
   summary:
     'Data engineer in Niš, Serbia with four years building pipelines and ' +
     'multi-cloud data platforms on Databricks, Azure Data Factory, and Spark.',
@@ -38,7 +43,7 @@ export const SITE = {
   // decide whether to come back, so change it along with those, and leave it
   // alone for work on the 3D or the build. The schema and docs/sitemap.xml
   // both take their date from here.
-  updated: '2026-12-29T01:22:00+01:00',
+  updated: '2026-12-29T14:36:00+01:00',
 };
 
 // --- who ----------------------------------------------------------------

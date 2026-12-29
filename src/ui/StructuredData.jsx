@@ -76,6 +76,7 @@ const GRAPH = {
       '@type': 'Person',
       ...person,
       name: HERO.name,
+      alternateName: SITE.alternateNames,
       url: SITE.url,
       image: photo,
       jobTitle: HERO.role,
